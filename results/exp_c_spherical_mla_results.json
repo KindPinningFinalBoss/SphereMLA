@@ -1,8 +1,8 @@
-{
+﻿{
   "meta": {
     "model": "Muse Glimmer 1.5",
     "version": "v2_centered_rmsnorm_fixed",
-    "taps_source": "D:\\glimmer-8gb-engine\\07_glimmer_300tps\\teacher_qa_chunk0.pt",
+    "taps_source": "teacher_qa_chunk0.pt",
     "cal_seqs": "10..20 (n=11)",
     "test_seqs": "0..9 (n=10, strictly held-out)",
     "elapsed_s": 88.68

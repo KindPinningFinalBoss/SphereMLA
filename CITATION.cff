@@ -8,9 +8,10 @@ authors:
     email: skafle48699@ucumberlands.edu
     affiliation: "University of the Cumberlands"
     orcid: "https://orcid.org/0009-0009-5640-8914"
-version: 1.1.0
+version: 1.2.0
 date-released: 2026-12-26
-repository-code: "https://github.com/KindPinningFinalBoss/SphereMLA"
+doi: 10.5281/zenodo.25664014
+url: "https://doi.org/10.5281/zenodo.25664014"
 license: Apache-2.0
 keywords:
   - KV-cache compression

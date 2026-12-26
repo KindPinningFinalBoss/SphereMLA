@@ -1,0 +1,72 @@
+% v1.2.0 ICML Upgrade Tables populated verbatim from colab_v12_icml_results.json
+
+\begin{table*}[t]
+\centering
+\caption{Third public model family validation: \textbf{Google Gemma-3} (\texttt{unsloth/gemma-3-1b-it}, 26L, $n_{\text{kv}}{=}1$, $d{=}256$, \texttt{FP16+sdpa}, \texttt{hook\_gamma\_max\_err}=0.031242; \texttt{unsloth/gemma-3-4b-it}, 34L, $n_{\text{kv}}{=}4$, $d{=}256$, \texttt{BF16+eager}, \texttt{hook\_gamma\_max\_err}=0.249863$^*$) on disjoint \texttt{WikiText-2} (\texttt{2,048} cal / \texttt{2,044} eval; all 11 rows). Note $d{=}256$ exact budgets ($r_{\text{half}}{=}128$): 1-scalar \texttt{QK-Normed MLA} adds $+16/256{=}0.0625$~bpd ($2.0625$~bpd), and iso-bit \texttt{SVDq} uses $r{=}120$. \textbf{0-scalar \SphereMLA ranks \#1 in VocabKL and Top-1 among all $K$-only compressors on both models and wins all metrics on Joint $(K{+}V)$ 2.25~bpd.} \textit{Negative-$\Delta$PPL anomaly on \texttt{4B-IT}:} evaluating an instruction-tuned (\texttt{-it}) checkpoint with logit softcapping on unformatted raw \texttt{WikiText-2} produces overconfident out-of-template logits where quantization noise acts as entropy smoothing (even noisier 1.00~bpd drops to 51.934 while VocabKL doubles $0.394{\to}0.884$); hence VocabKL and Top-1 are the faithful distribution metrics. $^*$BF16 rounding (1--2 ULP) on \texttt{4B-IT}, required to avoid FP16 overflow on \texttt{sm\_75}.}
+\label{tab:gemma3_v12}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lr|rrr|rrr}
+\toprule
+ & & \multicolumn{3}{c|}{\textbf{Gemma-3-1B-IT} (26L, $d{=}256$, $r_{128}$ var 98.18\%)} & \multicolumn{3}{c}{\textbf{Gemma-3-4B-IT} (34L, $d{=}256$, $r_{128}$ var 97.40\%)} \\
+\textbf{Method} & \textbf{bpd} & \textbf{PPL ($\Delta$)} & \textbf{VocabKL $\downarrow$} & \textbf{Top-1 $\uparrow$} & \textbf{PPL ($\Delta$)} & \textbf{VocabKL $\downarrow$} & \textbf{Top-1 $\uparrow$} \\
+\midrule
+\texttt{FP16\_ref} / \texttt{BF16\_ref} & 16.0000 & 64.318 (0.000) & 0.00000 & 1.0000 & 71.792 (0.000) & 0.00000 & 1.0000 \\
+\midrule
+\textbf{\texttt{K\_smla\_rHalf\_4b} (\SphereMLA)} & \textbf{2.0000} & 67.957 (+3.639) & \textbf{0.19784} & \textbf{0.7784} & 57.791 ($-$14.001) & \textbf{0.39355} & \textbf{0.7568} \\
+\texttt{K\_qkmla1sc\_rHalf\_4b} & 2.0625 & 63.982 ($-$0.337) & 0.21298 & 0.7759 & 57.485 ($-$14.306) & 0.43759 & 0.7505 \\
+\texttt{K\_svdq\_iso2b} ($r{=}120$) & 2.0000 & 64.162 ($-$0.157) & 0.21518 & 0.7745 & 60.390 ($-$11.401) & 0.43698 & 0.7461 \\
+\texttt{K\_tq\_h\_2b} & 2.0000 & 79.399 (+15.081) & 0.43277 & 0.6673 & 58.244 ($-$13.547) & 0.84321 & 0.6663 \\
+\texttt{K\_kivi\_2b} & 2.5000 & 84.801 (+20.482) & 0.33700 & 0.6942 & 56.951 ($-$14.841) & 0.69711 & 0.7069 \\
+\texttt{K\_smla\_rHalf\_2b} & 1.0000 & 74.180 (+9.862) & 0.45189 & 0.6482 & 51.934 ($-$19.858) & 0.88388 & 0.6443 \\
+\texttt{K\_tq\_h\_1b} & 1.0000 & 190.290 (+125.972) & 1.32378 & 0.4344 & 56.415 ($-$15.376) & 1.55307 & 0.5029 \\
+\midrule
+\textbf{\texttt{KV\_smla\_rHalf\_4b\_V\_had2\_g64}} & \textbf{2.2500} & \textbf{72.993} (+8.675) & \textbf{0.45010} & \textbf{0.6884} & \textbf{68.045} ($-$3.747) & \textbf{0.69981} & \textbf{0.6898} \\
+\texttt{KV\_tq\_h\_2b\_V\_2b\_g64} & 2.2500 & 96.354 (+32.036) & 0.73640 & 0.5660 & 77.833 (+6.041) & 1.14169 & 0.6086 \\
+\texttt{KV\_kivi\_2b\_V\_2b\_g64} & 2.5000 & 103.133 (+38.814) & 0.72073 & 0.6047 & 79.153 (+7.361) & 0.99626 & 0.6414 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Left: 10-trial 5-digit Passkey exact retrieval on \textbf{Qwen/Qwen3-1.7B} at \textbf{8K} ($7{,}868$ tok) and \textbf{16K} ($15{,}875$ tok; depths $5\%$--$95\%$). Combined with 2K (Table~\ref{tab:t4_passkey_triton}), \SphereMLA achieves \textbf{10/10 at all three lengths} for both 2.00~bpd $K$ and 2.25~bpd $(K{+}V)$; $K$-only \texttt{TQ-H 2b} and \texttt{SVDq r=56} also hit 10/10 at 8K/16K, whereas \texttt{KIVI 2b} (2.50~bpd) and \texttt{TQ-H+V} (2.25~bpd) drop to 9/10. Right: Diagnostic \textbf{GSM8K} math reasoning (\texttt{openai/gsm8k} \texttt{test[:25]}, \texttt{max\_new}=256, greedy streaming KV). \textit{Honest caveat:} under Joint $(K{+}V)$ 2.25~bpd, \textbf{both} \SphereMLA and \texttt{TQ-H+V} drop to 0/25 on 1.7B CoT, isolating 2-bit $V$ accumulation drift on small reasoning models.}
+\label{tab:v12_passkey_gsm8k}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lr|rr|rr|lrr}
+\toprule
+ & & \multicolumn{2}{c|}{\textbf{8K Passkey} ($7{,}868$ tok)} & \multicolumn{2}{c|}{\textbf{16K Passkey} ($15{,}875$ tok)} & \multicolumn{3}{c}{\textbf{GSM8K Streaming KV ($n{=}25$)}} \\
+\textbf{Scheme (Qwen3-1.7B)} & \textbf{bpd} & \textbf{Hits} & \textbf{Mean LogP} & \textbf{Hits} & \textbf{Mean LogP} & \textbf{GSM8K Scheme} & \textbf{bpd} & \textbf{Correct (\%)} \\
+\midrule
+\texttt{FP16\_ref} & 16.00 & 10/10 & $-0.0002$ & 10/10 & $-0.0003$ & \texttt{FP16\_ref} & 16.00 & 9/25 (36.0\%) \\
+\textbf{\texttt{K\_smla\_r64\_4b}} & \textbf{2.00} & \textbf{10/10} & \textbf{$-0.0000$} & \textbf{10/10} & $-0.0004$ & \textbf{\texttt{K\_smla\_r64\_4b}} & \textbf{2.00} & \textbf{5/25 (20.0\%)} \\
+\texttt{K\_svdq\_r56\_4b\_iso2b} & 2.00 & 10/10 & $-0.0071$ & 10/10 & $-0.0069$ & \texttt{K\_qkmla1sc\_r64\_4b} & 2.125 & 5/25 (20.0\%) \\
+\texttt{K\_tq\_h\_2b} & 2.00 & 10/10 & $-0.0045$ & 10/10 & $-0.0001$ & \texttt{K\_tq\_h\_2b} & 2.00 & 1/25 (4.0\%) \\
+\texttt{K\_kivi\_2b} & 2.50 & 9/10 & $-0.0610$ & 9/10 & $-0.0791$ & \texttt{K\_svdq\_r56\_4b\_iso2b} & 2.00 & 0/25 (0.0\%) \\
+\textbf{\texttt{KV\_smla\_r64\_4b\_V\_had2\_g64}} & \textbf{2.25} & \textbf{10/10} & \textbf{$-0.0000$} & \textbf{10/10} & $-0.0014$ & \texttt{KV\_smla\_r64\_4b\_V\_had2\_g64} & 2.25 & 0/25 (0.0\%) \\
+\texttt{KV\_tq\_h\_2b\_V\_2b\_g64} & 2.25 & 9/10 & $-0.1122$ & 9/10 & $-0.0925$ & \texttt{KV\_tq\_h\_2b\_V\_2b\_g64} & 2.25 & 0/25 (0.0\%) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Full Triton \texttt{uint4}~$K$ + \texttt{uint2}~$V$ (\texttt{v2\_triton\_max\_abs\_err}=$1.20{\times}10^{-4}$) benchmarks on Tesla~T4 (\texttt{sm\_75}). Left: Single-step full $K{+}\text{Softmax}{+}V$ latency (ms, 8 KV heads, Batch=1). At $T{=}32\text{K}$, full \texttt{u4+u2} is $0.73{\times}$ vs.\ FP16 ($7.74{\times}$ vs.\ \texttt{TQ-H+V}, $7.30{\times}$ vs.\ \texttt{KIVI+V}) because the prototype \texttt{\_smla\_v2\_weighted\_sum\_kernel} uses a 256-program grid $(B{\cdot}H, 32)$ looping sequentially over $T$ without FlashDecoding split-$K$ reduction; \texttt{K-Triton u4 + FP16 V} reaches $1.64{\times}$ @ 8K and $2.34{\times}$ @ 32K. Right: 28L \texttt{Qwen3-1.7B} $T{=}2{,}048$ serving sweep (query-absorbed NoPE path; Python loop launches 6 kernels/layer = 168/step instead of 1 GQA-fused kernel).}
+\label{tab:v12_full_triton}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrr|r|rrr|rrr}
+\toprule
+\textbf{Full $K$+Softmax+$V$ Latency (ms)} & \textbf{$T{=}8{,}192$} & \textbf{$T{=}32{,}768$} & $B$ & \multicolumn{3}{c|}{\textbf{FP16 KV (T4, $T{=}2048$)}} & \multicolumn{3}{c}{\textbf{Full Triton \texttt{u4+u2} (2.25b)}} \\
+ & & & & \textbf{KV MB} & \textbf{Peak MB} & \textbf{tok/s} & \textbf{KV MB} & \textbf{Peak MB} & \textbf{tok/s} \\
+\midrule
+\texttt{fp16\_kv\_ms} & 0.3233 & 1.0537 & 1 & 224.0 & 6749.9 & 25.9 & 31.5 & 6557.4 & 16.5 \\
+\textbf{\texttt{smla\_full\_triton\_u4\_u2}} & \textbf{0.2851} (1.13$\times$) & 1.4474 (0.73$\times$) & 4 & 896.0 & 7422.5 & 114.0 & 126.0 & 6653.9 & 59.1 \\
+\textbf{\texttt{smla\_k\_triton\_v\_fp16}} & \textbf{0.1972} (1.64$\times$) & \textbf{0.4505} (2.34$\times$) & 8 & 1792.0 & 8319.3 & 234.2 & 252.0 & 6780.0 & 123.0 \\
+\texttt{tq\_h\_2b\_v2b} & 2.8154 & 11.2088 & 16 & 3584.0 & 10113.0 & 392.9 & 504.0 & 7034.2 & 134.4 \\
+\texttt{kivi\_2b\_v2b} & 2.6404 & 10.5612 & 32 & 7168.0 & 13701.3 & 476.5 & \textbf{1008.0} & 7543.8 & 143.1 \\
+Speedup \texttt{u4+u2} vs.\ \texttt{TQ-H}/\texttt{KIVI} & 9.87$\times$ / 9.26$\times$ & 7.74$\times$ / 7.30$\times$ & \textbf{64} & \multicolumn{3}{c|}{\textbf{CUDA OOM}} & \textbf{2016.0} & \textbf{8559.9} & \textbf{146.9} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

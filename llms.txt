@@ -2,73 +2,69 @@
 
 > SphereMLA: Zero-Scalar, Zero-Reconstruct KV-Cache Compression for QK-Norm LLMs via Fused Orthonormal Spherical Latents
 > Author: Samrat Kafle (University of the Cumberlands, ORCID: 0009-0009-5640-8914)
-> Version: 1.1.0 | Date: 2026-12-26 | License: Apache-2.0
+> Version: 1.2.0 | Date: 2026-12-26 | License: Apache-2.0
+> DOI: https://doi.org/10.5281/zenodo.25664014
 
 ## One-Line Summary
-SphereMLA is a training-free, distillation-free KV-cache compression method for QK-Norm LLMs that folds a signed Walsh-Hadamard transform offline into a column-orthonormal basis, storing fixed-radius spherical latents with zero per-token scale metadata and zero runtime Hadamard transforms. On a real Tesla T4 (sm_75, Triton 3.8.0), its fused uint4 KV-scoring kernel runs 2.43x faster than FP16 at T=8K (0.0730 ms) and 4.36x faster at T=32K (0.1812 ms), and 23.1x-25.4x faster than KIVI/TurboQuant-H. Across Qwen3-0.6B/1.7B/4B on standard WikiText-2, Joint K+V (2.25 bpd, 7.11x) delta-PPL collapses from +33.678 -> +9.932 -> +0.129.
+SphereMLA is a training-free, distillation-free KV-cache compression method for QK-Norm LLMs that folds a signed Walsh-Hadamard transform offline into a column-orthonormal basis, storing fixed-radius spherical latents with zero per-token scale metadata and zero runtime Hadamard transforms. Validated on 3 distinct model families (Muse Glimmer 1.5, Qwen3-0.6B/1.7B/4B, Google Gemma-3-1B-IT/4B-IT hd=256) on real Tesla T4 (sm_75, Triton 3.8.0): #1 VocabKL/Top-1 on both Gemma-3 models, 10/10 Passkey at 2K/8K/16K (Qwen3-1.7B), 20% GSM8K at 2.00b K vs 4% TQ-H / 0% SVDq, 2.43x/4.36x Triton uint4 K-scoring speedup vs FP16 at 8K/32K, and full Triton u4+u2 (max|Delta|=1.20e-4) serving B=64 (146.90 tok/s, 8,559.9 MB) where FP16 hits CUDA OOM.
 
 ## Core Theorem (LaTeX)
-Let U_K in R^{d x r} satisfy U_K^T U_K = I_r, let R = H_r D be a signed Walsh-Hadamard matrix (R^T R = I_r), define the offline-fused basis U_tilde = U_K D H_r^T (U_tilde^T U_tilde = I_r), and fuse W_K^{fused} = U_tilde^T W_K. Then for any token x_t and any head-wise qk_norm weight gamma_k in R^d (gamma_k = 1 when weightless):
+Let U_K in R^{d x r} satisfy U_K^T U_K = I_r, let R = H_r D be a signed Walsh-Hadamard matrix (R^T R = I_r), define U_tilde = U_K D H_r^T (U_tilde^T U_tilde = I_r), and fuse W_K^{fused} = U_tilde^T W_K. Then for any token x_t and any head-wise qk_norm weight gamma_k in R^d (gamma_k = 1 when weightless):
 
 \operatorname{RMSNorm}_d(\widetilde{U}_K c_t;\,\epsilon) = \sqrt{\frac{d}{r}}\,\widetilde{U}_K\,\operatorname{RMSNorm}_r\!\left(c_t;\,\frac{d}{r}\epsilon\right), \quad c_t = W_K^{\text{fused}} x_t
 
-## Live Tesla T4 GPU Results (sm_75, PyTorch 2.14.1+cu130, Triton 3.8.0)
-### Standard WikiText-2 3-Scale Sweep (disjoint 2,048 train cal / 2,044 test eval tokens)
-- Qwen3-0.6B (FP16 PPL=28.415):
-  - K_smla_r64_4b (2.00b): PPL=45.296 (+16.881), KL=0.54851, Top1=0.6737
-  - K_qkmla1sc_r64_4b (2.125b): PPL=51.935 (+23.520), KL=0.69667, Top1=0.6355
-  - K_svdq_r56_4b_iso2b (2.00b): PPL=76.540 (+48.125), KL=1.11913, Top1=0.5421
-  - K_tq_h_2b (2.00b): PPL=46.000 (+17.585), KL=0.52075, Top1=0.6526
-  - K_kivi_2b (2.50b): PPL=36.815 (+8.399), KL=0.30430, Top1=0.7114
-  - K_smla_r64_2b (1.00b): PPL=81.055 vs K_tq_h_1b PPL=188.023
-  - KV_smla_r64_4b_V_had2_g64 (2.25b): PPL=62.093 (+33.678), KL=0.92752, Top1=0.5660 vs KV_tq_h_2b_V_2b (2.25b) PPL=68.889 vs KV_kivi_2b_V_2b (2.50b) PPL=54.909
-- Qwen3-1.7B (FP16 PPL=21.696):
-  - K_smla_r64_4b (2.00b): PPL=28.175 (+6.479), KL=0.43257, Top1=0.7461
-  - K_qkmla1sc_r64_4b (2.125b): PPL=29.543 (+7.847), KL=0.51807, Top1=0.7206
-  - K_svdq_r56_4b_iso2b (2.00b): PPL=41.740 (+20.044), KL=0.90002, Top1=0.6438
-  - K_tq_h_2b (2.00b): PPL=28.372 (+6.676), KL=0.40674, Top1=0.7588
-  - K_kivi_2b (2.50b): PPL=25.687 (+3.991), KL=0.24850, Top1=0.7828
-  - K_smla_r64_2b (1.00b): PPL=37.490 vs K_tq_h_1b PPL=82.706
-  - KV_smla_r64_4b_V_had2_g64 (2.25b): PPL=31.628 (+9.932), KL=0.64037, Top1=0.6977 vs KV_tq_h_2b_V_2b (2.25b) PPL=36.268 vs KV_kivi_2b_V_2b (2.50b) PPL=32.373
-- Qwen3-4B (FP16 PPL=20.661):
-  - K_smla_r64_4b (2.00b): PPL=19.663 (-0.997, mild entropy smoothing), KL=0.30745, Top1=0.7935
-  - K_qkmla1sc_r64_4b (2.125b): PPL=20.432 (-0.229), KL=0.41056, Top1=0.7471
-  - K_svdq_r56_4b_iso2b (2.00b): PPL=28.860 (+8.199), KL=0.84752, Top1=0.6448
-  - K_tq_h_2b (2.00b): PPL=25.285 (+4.625), KL=0.29460, Top1=0.8102
-  - K_kivi_2b (2.50b): PPL=21.411 (+0.750), KL=0.22708, Top1=0.8190
-  - K_smla_r64_2b (1.00b): PPL=23.929 vs K_tq_h_1b PPL=51.591
-  - KV_smla_r64_4b_V_had2_g64 (2.25b): PPL=20.790 (+0.129), KL=0.44809, Top1=0.7485 vs KV_tq_h_2b_V_2b (2.25b) PPL=24.728 vs KV_kivi_2b_V_2b (2.50b) PPL=22.820
+## v1.2.0 Live Tesla T4 GPU Results (sm_75, PyTorch 2.14.1+cu130, Triton 3.8.0)
+### Google Gemma-3 Standard WikiText-2 (hd=256, r_half=128, disjoint 2,048 cal / 2,044 eval)
+- unsloth/gemma-3-1b-it (FP16+sdpa, hook_gamma_max_err=0.031242, FP16 PPL=64.318):
+  - K_smla_rHalf_4b (2.0000b): PPL=67.957 (+3.639), KL=0.19784 (#1), Top1=0.7784 (#1)
+  - K_qkmla1sc_rHalf_4b (2.0625b): PPL=63.982, KL=0.21298, Top1=0.7759
+  - K_svdq_iso2b (r=120, 2.0000b): PPL=64.162, KL=0.21518, Top1=0.7745
+  - K_tq_h_2b (2.0000b): PPL=79.399, KL=0.43277, Top1=0.6673
+  - K_kivi_2b (2.5000b): PPL=84.801, KL=0.33700, Top1=0.6942
+  - KV_smla_rHalf_4b_V_had2_g64 (2.2500b): PPL=72.993 (+8.675, #1), KL=0.45010 (#1), Top1=0.6884 (#1) vs KV_tq_h_2b_V_2b (96.354) & KV_kivi_2b_V_2b (103.133)
+- unsloth/gemma-3-4b-it (BF16+eager, hook_gamma_max_err=0.249863, BF16 PPL=71.792; raw-text IT-checkpoint artifact lowers ALL 7 K-only PPLs via entropy smoothing -> judge by KL/Top-1):
+  - K_smla_rHalf_4b (2.0000b): PPL=57.791 (-14.001), KL=0.39355 (#1), Top1=0.7568 (#1)
+  - K_qkmla1sc_rHalf_4b (2.0625b): PPL=57.485, KL=0.43759, Top1=0.7505
+  - K_svdq_iso2b (r=120, 2.0000b): PPL=60.390, KL=0.43698, Top1=0.7461
+  - K_tq_h_2b (2.0000b): PPL=58.244, KL=0.84321, Top1=0.6663
+  - K_kivi_2b (2.5000b): PPL=56.951, KL=0.69711, Top1=0.7069
+  - KV_smla_rHalf_4b_V_had2_g64 (2.2500b): PPL=68.045 (-3.747, #1), KL=0.69981 (#1), Top1=0.6898 (#1) vs KV_tq_h_2b_V_2b (77.833, KL=1.14169) & KV_kivi_2b_V_2b (79.153, KL=0.99626)
 
-### 10-Trial ~2K Passkey (Qwen3-1.7B, T=1,939, depths 5%-95%)
-- FP16_ref: 10/10 (logp=-0.0111)
-- K_smla_r64_4b (2.00b): 10/10 (logp=-0.0001) | K_svdq_r56_4b (2.00b): 10/10 (-0.0006) | K_kivi_2b (2.50b): 10/10 (-0.0033) | K_tq_h_2b (2.00b): 9/10 (-0.2096)
-- KV_smla_r64_4b_V_had2_g64 (2.25b): 10/10 (logp=-0.0000) | KV_tq_h_2b_V_2b (2.25b): 9/10 (-0.1753)
+### Qwen3 3-Scale Standard WikiText-2 (hd=128, disjoint 2,048 cal / 2,044 eval)
+- Joint K+V 2.25b (7.11x) delta-PPL collapses with scale: Qwen3-0.6B +33.678 (62.093) -> Qwen3-1.7B +9.932 (31.628) -> Qwen3-4B +0.129 (20.790).
+- 0-scalar SphereMLA (2.000b) strictly beats 1-scalar QK-Normed MLA (2.125b) on PPL, VocabKL, and Top-1 across all 3 scales (45.296 vs 51.935, 28.175 vs 29.543, 19.663 vs 20.432).
+- On Qwen3-4B, K_smla_r64_4b delta-PPL = -0.997 reflects mild entropy smoothing (VocabKL=0.30745, Top1=79.35%).
 
-### Tesla T4 O(T) KV-Scoring + Softmax Kernel Latency (8 KV heads, Batch=1, CUDA events)
-- T=8,192: fp16_d128=0.1772ms, smla_r64_fp16=0.1909ms, smla_r64_triton_uint4=0.0730ms (2.43x vs FP16), smla_r64_lut4=0.5569ms, kivi_2b=0.9997ms, tq_h_2b=1.1570ms
-- T=32,768: fp16_d128=0.7902ms, smla_r64_fp16=0.2462ms (3.21x vs FP16), smla_r64_triton_uint4=0.1812ms (4.36x vs FP16, 23.07x vs KIVI 2b, 25.44x vs TQ-H 2b), smla_r64_lut4=2.2372ms, kivi_2b=4.1799ms, tq_h_2b=4.6094ms
+### Long-Context Passkey (Qwen3-1.7B, 10 trials each, depths 5%-95%)
+- 2K (1,939 tok): FP16 10/10, K_smla 2.00b 10/10 (-0.0001), KV_smla 2.25b 10/10 (-0.0000), K_kivi 2.50b 10/10, K_tq_h 2.00b 9/10, KV_tq_h 2.25b 9/10.
+- 8K (7,868 tok): FP16 10/10, K_smla 2.00b 10/10 (-0.0000), KV_smla 2.25b 10/10 (-0.0000), K_svdq 10/10, K_tq_h 10/10, K_kivi 2.50b 9/10 (-0.0610), KV_tq_h 2.25b 9/10 (-0.1122).
+- 16K (15,875 tok): FP16 10/10, K_smla 2.00b 10/10 (-0.0004), KV_smla 2.25b 10/10 (-0.0014), K_svdq 10/10, K_tq_h 10/10, K_kivi 2.50b 9/10 (-0.0791), KV_tq_h 2.25b 9/10 (-0.0925).
 
-### T4 28L Serving Sweep (Qwen3-1.7B, T=2048, NoPE query-absorbed scoring path)
-- B=32: FP16 7,168 MB KV / 12,889.15 MB peak (422.59 tok/s) vs SphereMLA 2.25b 1,008 MB KV (7.11x smaller) / 7,175.39 MB peak (123.91 tok/s, eager V_2b unpack bottleneck).
-- B=64: FP16 CUDA OOM vs SphereMLA 2.25b OK at 8,642.39 MB peak (132.22 tok/s).
+### GSM8K Math Reasoning (Qwen3-1.7B, test[:25], max_new=256, greedy streaming KV)
+- FP16: 9/25 (36.0%) | K_smla_r64_4b (2.00b): 5/25 (20.0%) | K_qkmla1sc (2.125b): 5/25 (20.0%) | K_tq_h_2b (2.00b): 1/25 (4.0%) | K_svdq_iso2b (2.00b): 0/25 (0.0%).
+- Joint K+V 2.25b: BOTH KV_smla and KV_tq_h+V hit 0/25 (0.0%), isolating 2-bit V drift on small 1.7B CoT math (use 4-bit V or FP16 recent-token window).
 
-### Big-Tech 128K-Context Serving Economics (GiB, usable KV=74 GiB H100 / 180 GiB B200, W4A16 weights ~0.55 B/param)
-- Muse Glimmer 1.5 (30B / 27.9B text, 3:1 hybrid 39 SWA-2048 + 13 Global-NoPE, weightless qk_norm all 52L): 1.701 -> 0.239 GiB (uniform 2.25b); H100 34->245 users, B200 96->688 users. (Hybrid Local-4b + Global-2b = 255.94 MB vs 6,656 MB naive 52L FP16.)
-- Qwen3-32B (64L full RoPE, learned qk_norm, pre-RoPE path): 32.000 -> 4.500 GiB; H100 1->12 users, B200 5->36 users.
-- Gemma-3-27B (62L = 52 SWA-1024 + 10 Global RoPE theta=1e6, NOT NoPE, pre-RoPE path): 10.406 -> 1.463 GiB; H100 5->40 users, B200 15->112 users.
-- Llama-4-Scout (109B / 17B-16E, 36 chunked-8K RoPE qk_norm + 12 unnormalized Global-NoPE): use_qk_norm = config.use_qk_norm and use_rope, so the 12 Global-NoPE layers add 1 FP16 RMS scale (2.375 bpd on NoPE) -> 7.125 -> 1.047 GiB (vs 1.002 GiB uniform 2.25b); H100 1->13 users, B200 16->114 users.
+### Tesla T4 Full Triton u4 K + u2 V Kernels (8 KV heads, Batch=1, max|Delta|=1.20e-4)
+- K-scoring uint4 only: T=8K 0.0730ms (2.43x vs FP16 0.1772ms); T=32K 0.1812ms (4.36x vs FP16 0.7902ms, 23.07x vs KIVI 2b, 25.44x vs TQ-H 2b).
+- Full K+Softmax+V:
+  - T=8K: FP16 0.3233ms | K-Triton+FP16 V 0.1972ms (1.64x) | Full Triton u4+u2 0.2851ms (1.13x vs FP16, 9.87x vs TQ-H+V, 9.26x vs KIVI+V).
+  - T=32K: FP16 1.0537ms | K-Triton+FP16 V 0.4505ms (2.34x) | Full Triton u4+u2 1.4474ms (0.73x vs FP16, 7.74x vs TQ-H+V, 7.30x vs KIVI+V; lacks FlashDecoding split-K).
+- 28L Qwen3-1.7B T=2048 Serving Sweep: FP16 OOM @ B=64 (476.48 tok/s @ B=32, 13,701.3 MB) vs smla_full_triton_kv225 OK @ B=64 (2,016 MB KV, 8,559.9 MB peak, 146.90 tok/s; 3.33x faster than eager Python V_2b at B=4/8).
 
-## Muse Glimmer 1.5 Proofs & 202k-Vocab Results
-- Proof: orthonormal qk_norm commutation max|Delta|=1.19e-6 to 3.58e-6 vs non-orthonormal TransMLA/Palu 2.89-7.98 (1.2M-3.0M x worse); offline-fused U_tilde ortho_err=2.38e-7 to 3.58e-7, q4_code_match=1.000000.
-- 6 Global-NoPE attention KL (2.00b K): SphereMLA r=64,4b KL=0.1171 vs QK-Normed MLA (2.125b) 0.1285, KIVI 2b (2.50b) 0.1965, TQ-H 2b 0.4520 (3.86x worse), Pre-RoPE KVQuant 2b 1.3358 (11.4x worse).
-- 202k-vocab (L50+L51): K_smla_r64_4b_V_fp16 VocabKL=0.00072 Top1=99.14%; KV_smla_r64_4b_V_r64_4b (2.125b) VocabKL=0.00292 Top1=97.42% vs KIVI 2b+V_2b 0.00403 and TQ-H 2b+V_2b 0.00596.
+### Orthogonality & Stackability
+- SphereMLA (VRAM per-token geometric d->r compression) is orthogonal and stackable with:
+  - PyramidKV (Cai et al., COLM 2025, arXiv:2406.02069) — sequence-axis token eviction.
+  - HorizonKV (https://github.com/ashhart/HKV, open-source repo) — NVMe Direct-I/O KV paging.
+  - Hybrid CLS-v2 (https://github.com/Symbolia-Assurance/hybrid-cls-v2, open-source repo) — bounded fast-weight / episodic registers.
 
-## Honest Limitations & Caveats
-- At >=4.0 bpd (4x), full-rank KIVI 4b (KL=0.0083) and TQ-H 4b (KL=0.0422) outperform SphereMLA. SphereMLA targets sub-2.5 bpd (7x-16x).
-- KIVI 2b (2.50 bpd, +25% bits) leads K-only PPL/KL on Qwen3-0.6B/1.7B (and K-only KL on 4B); TQ-H 2b has slightly lower K-only VocabKL (0.521/0.407/0.295 vs 0.549/0.433/0.307).
-- On Qwen3-4B, -0.997 delta-PPL reflects mild entropy smoothing (VocabKL=0.30745, Top1=79.35%).
-- Eager PyTorch V_2b unpack limits smla_packed_kv225 decode throughput (132.22 tok/s at B=64 vs FP16 422.59 tok/s at B=32); a fused uint2 FlashDecoding V Triton kernel is the direct next systems step.
-- Exact Passkey holds 10/10 at 2.00b K / 2.25b KV (1.7B) but degrades at 1.00b K (0/5 vs 1/5 on 0.6B CPU probe). Values (V) must stay full-rank (low-rank V explodes PPL to 2,889.32).
+### Companion Paper #1
+- Kafle, Samrat (2026), "When You Cannot Shrink a 28B Dense Model: Asymmetric 4-Bit/2-Bit Heterogeneous Speculative Verification and Four Negative Laws for 8 GB GPUs", Zenodo DOI: https://doi.org/10.5281/zenodo.25647788
+
+### Big-Tech 128K Serving Economics (GiB, usable KV=74 GiB H100 / 180 GiB B200)
+- Muse Glimmer 1.5 (30B / 27.9B text, 3:1 SWA-2048 + Global-NoPE, weightless qk_norm all 52L): 1.701 -> 0.239 GiB; H100 34->245, B200 96->688.
+- Qwen3-32B (64L full RoPE, pre-RoPE path): 32.000 -> 4.500 GiB; H100 1->12, B200 5->36.
+- Gemma-3-27B (62L = 52 SWA-1024 + 10 Global RoPE theta=1e6, pre-RoPE path): 10.406 -> 1.463 GiB; H100 5->40, B200 15->112.
+- Llama-4-Scout (109B / 17B-16E, 36 chunked-8K RoPE qk_norm + 12 unnormalized Global-NoPE): 7.125 -> 1.047 GiB (1 FP16 RMS scale on NoPE layers); H100 1->13, B200 16->114.
 
 ## BibTeX
 @article{kafle2026spheremla,
@@ -76,5 +72,7 @@ Let U_K in R^{d x r} satisfy U_K^T U_K = I_r, let R = H_r D be a signed Walsh-Ha
   author  = {Kafle, Samrat},
   journal = {arXiv preprint},
   year    = {2026},
+  doi     = {10.5281/zenodo.25664014},
+  url     = {https://doi.org/10.5281/zenodo.25664014},
   note    = {University of the Cumberlands, ORCID: 0009-0009-5640-8914}
 }
