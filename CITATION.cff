@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+title: "SphereMLA: Zero-Scalar, Zero-Reconstruct KV-Cache Compression for QK-Norm LLMs via Fused Orthonormal Spherical Latents"
+message: "If you use SphereMLA in your research, please cite it using this metadata."
+type: software
+authors:
+  - given-names: Samrat
+    family-names: Kafle
+    email: skafle48699@ucumberlands.edu
+    affiliation: "University of the Cumberlands"
+    orcid: "https://orcid.org/0009-0009-5640-8914"
+version: 1.1.0
+date-released: 2026-12-26
+repository-code: "https://github.com/KindPinningFinalBoss/SphereMLA"
+license: Apache-2.0
+keywords:
+  - KV-cache compression
+  - Multi-head Latent Attention
+  - QK-Norm
+  - RMSNorm
+  - NoPE
+  - RoPE
+  - Walsh-Hadamard transform
+  - sub-2-bit quantization
+  - long-context LLM inference
+  - Qwen3
+  - Gemma-3

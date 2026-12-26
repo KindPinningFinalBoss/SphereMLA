@@ -1,0 +1,190 @@
+% Exact tables populated verbatim from verified JSON outputs:
+% exp_b_kv_results.json, exp_c_spherical_mla_results.json,
+% exp_d1_glimmer_fused_e2e.json, exp_d2_qwen3_e2e.json,
+% probe_results.json, exp_blockmoe/blockmoe_results.json
+
+\begin{table*}[t]
+\centering
+\caption{Verified 2024--2026 architecture compatibility matrix for \SphereMLA. Note that Gemma-3 uses global RoPE ($\theta=10^6$), not NoPE; Muse Glimmer~1.5, SmolLM3, and Llama-4 (iRoPE) use true Global-NoPE layers enabling zero-reconstruct query absorption.}
+\label{tab:arch_matrix}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllll}
+\toprule
+\textbf{Model Family} & \textbf{Per-Head QK-Norm} & \textbf{Local / Global Schedule} & \textbf{Global Pos. Encoding} & \textbf{\SphereMLA Mode} \\
+\midrule
+Muse Glimmer 1.5 (30B) & Weightless ($\gamma \equiv \mathbf{1}$) & 3:1 (39 local $W{=}2048$ / 13 global) & True NoPE & Zero-reconstruct (global) + pre-RoPE (local) \\
+Qwen3 (0.6B--235B) & Learned $\gamma_k$ (\texttt{q\_norm}, \texttt{k\_norm}) & Full attention (all layers) & RoPE & Pre-RoPE fused $\widetilde{U}_K$ + $\gamma_k$ fold \\
+Gemma-3 (1B--27B) & Learned $\gamma_k$ (\texttt{q\_norm}, \texttt{k\_norm}) & 5:1 (5 local $W{=}1024$ / 1 global) & RoPE ($\theta{=}10^6$, \textbf{not} NoPE) & Pre-RoPE fused $\widetilde{U}_K$ + $\gamma_k$ fold \\
+SmolLM3 (3B) & Standard RMSNorm & 3:1 (NoPE every 4th layer) & True NoPE + YaRN & Zero-reconstruct (NoPE) + pre-RoPE \\
+Llama-4 (iRoPE) & RoPE layers only (36/48) & Interleaved chunked-8K / global & True NoPE (12L, no \texttt{qk\_norm}) & 0-sc (36L RoPE) + 1-sc MLA (12L NoPE) \\
+OLMo-2 / OLMo-3 & Learned $\gamma_k$ (\texttt{qk\_norm}) & Full / long-context & RoPE ($\theta{=}5{\times}10^5$) & Pre-RoPE fused $\widetilde{U}_K$ + $\gamma_k$ fold \\
+Gemma-4 / Qwen3.5 (2026) & Centered RMSNorm / \texttt{qk\_norm} & 4:1--5:1 SWA or DeltaNet + attn & Selective NoPE / partial RoPE & Full on full-attention / NoPE layers \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Muse Glimmer~1.5 mean held-out attention fidelity across all 6 tested Global-NoPE layers (\texttt{L03, L15, L19, L27, L39, L51}, $d{=}128$, zero-leakage disjoint split). Lower KL and higher cosine/top-1 are better. At $\ge 4.0$~bpd full-rank \texttt{KIVI}/\texttt{TurboQuant-H} win; \SphereMLA dominates the sub-2.5~bpd ($8{\times}$--$32{\times}$) regime.}
+\label{tab:expc_full}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Method} & \textbf{Eff. bpd} & \textbf{Ratio vs. FP16} & \textbf{Attn Out Cos $\uparrow$} & \textbf{Rel. $L_2$ $\downarrow$} & \textbf{Attn KL $\downarrow$} & \textbf{Top-1 Match $\uparrow$} \\
+\midrule
+\multicolumn{7}{l}{\textit{4--8~bpd regime (high precision / unquantized low-rank references)}} \\
+\texttt{K\_0sc\_sphere\_r64\_fp16} & 8.000 & 2.00$\times$ & 0.9859 & 0.1653 & 0.08415 & 0.788 \\
+\texttt{K\_1sc\_ball\_r64\_fp16} & 8.125 & 1.97$\times$ & 0.9808 & 0.1902 & 0.10097 & 0.780 \\
+\texttt{K\_kivi\_4b\_g64} & 4.500 & 3.56$\times$ & \textbf{0.9985} & \textbf{0.0529} & \textbf{0.00834} & \textbf{0.923} \\
+\texttt{K\_kvquant\_4b\_g64} & 4.500 & 3.56$\times$ & 0.9910 & 0.1325 & 0.05089 & 0.818 \\
+\texttt{K\_turboq\_h\_4b\_r128} & 4.000 & 4.00$\times$ & 0.9926 & 0.1196 & 0.04218 & 0.828 \\
+\texttt{K\_0sc\_sphere\_r32\_fp16} & 4.000 & 4.00$\times$ & 0.9599 & 0.2759 & 0.21680 & 0.673 \\
+\texttt{K\_1sc\_ball\_r32\_fp16} & 4.125 & 3.88$\times$ & 0.9441 & 0.3199 & 0.27374 & 0.656 \\
+\texttt{K\_turboq\_h\_3b\_r128} & 3.000 & 5.33$\times$ & 0.9735 & 0.2280 & 0.14527 & 0.698 \\
+\midrule
+\multicolumn{7}{l}{\textit{Sub-2.5~bpd regime ($\sim$6.4--8$\times$ compression)}} \\
+\texttt{K\_kivi\_2b\_g64} & 2.500 & 6.40$\times$ & 0.9670 & 0.2521 & 0.19654 & 0.678 \\
+\texttt{K\_kvquant\_2b\_g64} & 2.500 & 6.40$\times$ & 0.8189 & 0.6287 & 1.33584 & 0.402 \\
+\texttt{K\_turboq\_h\_1b\_qjl1\_r128} & 2.125 & 7.53$\times$ & 0.8317 & 0.6017 & 1.27844 & 0.413 \\
+\texttt{K\_1sc\_ball\_r64\_4b} (QK-Normed MLA) & 2.125 & 7.53$\times$ & 0.9769 & 0.2103 & 0.12851 & 0.736 \\
+\texttt{K\_1sc\_ball\_r16\_fp16} & 2.125 & 7.53$\times$ & 0.8882 & 0.4537 & 0.55669 & 0.469 \\
+\textbf{\texttt{K\_0sc\_smla\_r64\_4b} (\SphereMLA)} & \textbf{2.000} & \textbf{8.00$\times$} & \textbf{0.9796} & \textbf{0.1984} & \textbf{0.11710} & \textbf{0.737} \\
+\texttt{K\_0sc\_sphere\_r16\_fp16} & 2.000 & 8.00$\times$ & 0.9044 & 0.4195 & 0.47347 & 0.499 \\
+\texttt{K\_turboq\_h\_2b\_r128} & 2.000 & 8.00$\times$ & 0.9208 & 0.3962 & 0.45200 & 0.562 \\
+\midrule
+\multicolumn{7}{l}{\textit{Ultra-low-bit regime (0.5--1.6~bpd, 10--32$\times$ compression)}} \\
+\texttt{K\_1sc\_ball\_r64\_3b} & 1.625 & 9.85$\times$ & 0.9629 & 0.2683 & 0.21895 & 0.649 \\
+\texttt{K\_turboq\_h\_1.58b\_r128} & 1.585 & 10.09$\times$ & 0.8936 & 0.4532 & 0.63727 & 0.482 \\
+\textbf{\texttt{K\_0sc\_smla\_r64\_3b} (\SphereMLA)} & \textbf{1.500} & \textbf{10.67$\times$} & 0.9617 & 0.2734 & \textbf{0.21548} & 0.639 \\
+\texttt{K\_1sc\_ball\_r64\_2b} & 1.125 & 14.22$\times$ & 0.9124 & 0.4080 & 0.47165 & 0.547 \\
+\texttt{K\_1sc\_ball\_r32\_4b} & 1.125 & 14.22$\times$ & 0.9341 & 0.3515 & 0.32515 & 0.607 \\
+\textbf{\texttt{K\_0sc\_smla\_r32\_4b} (\SphereMLA)} & \textbf{1.000} & \textbf{16.00$\times$} & \textbf{0.9468} & \textbf{0.3165} & \textbf{0.28108} & \textbf{0.608} \\
+\texttt{K\_0sc\_smla\_r64\_2b} & 1.000 & 16.00$\times$ & 0.9135 & 0.4062 & 0.46194 & 0.542 \\
+\texttt{K\_turboq\_h\_1b\_r128} & 1.000 & 16.00$\times$ & 0.8425 & 0.5403 & 0.87216 & 0.353 \\
+\texttt{K\_0sc\_smla\_r32\_3b} & 0.750 & 21.33$\times$ & 0.9233 & 0.3836 & 0.43148 & 0.514 \\
+\textbf{\texttt{K\_0sc\_smla\_r16\_4b} (\SphereMLA)} & \textbf{0.500} & \textbf{32.00$\times$} & \textbf{0.8989} & \textbf{0.4362} & \textbf{0.55064} & \textbf{0.439} \\
+\texttt{K\_0sc\_smla\_r32\_2b} & 0.500 & 32.00$\times$ & 0.8830 & 0.4832 & 0.73943 & 0.429 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Muse Glimmer~1.5 end-to-end 202,048-vocabulary logits (\texttt{L50}--\texttt{L51} $\to$ exact uncentered \texttt{RMSNorm($w$)} $\to$ \texttt{lm\_head} with softcap, \texttt{post\_norm\_eps}=$10^{-8}$, $n{=}349$ held-out tokens).}
+\label{tab:expd1_logits}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Scheme} & \textbf{Total KV bpd} & \textbf{Ratio vs. FP16} & \textbf{Vocab KL $\downarrow$} & \textbf{Top-1 Next-Tok $\uparrow$} \\
+\midrule
+\textbf{\texttt{K\_smla\_r64\_4b\_V\_fp16}} & 9.000 & 1.78$\times$ & \textbf{0.00072} & \textbf{0.9914} \\
+\texttt{K\_kivi\_2b\_V\_fp16} & 9.250 & 1.73$\times$ & 0.00113 & 0.9857 \\
+\texttt{K\_smla\_r32\_4b\_V\_fp16} & 8.500 & 1.88$\times$ & 0.00190 & 0.9799 \\
+\texttt{K\_tq\_h\_2b\_V\_fp16} & 9.000 & 1.78$\times$ & 0.00338 & 0.9828 \\
+\midrule
+\texttt{KV\_\textasciitilde 4.2b\_smla\_r64\_4b\_V\_4b\_g64} & 3.250 & 4.92$\times$ & \textbf{0.00075} & \textbf{0.9914} \\
+\texttt{KV\_\textasciitilde 2.5b\_kivi\_2b\_V\_2b\_g64} & 2.500 & 6.40$\times$ & 0.00403 & 0.9742 \\
+\texttt{KV\_\textasciitilde 2.2b\_svdq\_ball\_r64\_4b\_V\_r64\_4b} & 2.375 & 6.74$\times$ & 0.00280 & 0.9742 \\
+\texttt{KV\_\textasciitilde 2.2b\_tq\_h\_2b\_V\_2b\_g64} & 2.250 & 7.11$\times$ & 0.00596 & 0.9599 \\
+\texttt{KV\_\textasciitilde 2.2b\_qkmla1sc\_r64\_4b\_V\_r64\_4b} & 2.188 & 7.31$\times$ & 0.00290 & 0.9771 \\
+\textbf{\texttt{KV\_\textasciitilde 2.2b\_smla\_r64\_4b\_V\_r64\_4b}} & \textbf{2.125} & \textbf{7.53$\times$} & 0.00292 & 0.9742 \\
+\texttt{KV\_\textasciitilde 1.6b\_svdq\_ball\_r64\_4b\_V\_r64\_2b} & 1.875 & 8.53$\times$ & 0.00383 & 0.9742 \\
+\texttt{KV\_\textasciitilde 1.7b\_tq\_h\_1b\_V\_2b\_g64} & 1.750 & 9.14$\times$ & 0.00633 & 0.9685 \\
+\texttt{KV\_\textasciitilde 1.6b\_smla\_r64\_4b\_V\_r64\_2b} & 1.625 & 9.85$\times$ & 0.00387 & 0.9713 \\
+\textbf{\texttt{KV\_\textasciitilde 1.2b\_smla\_r32\_4b\_V\_r32\_4b}} & \textbf{1.125} & \textbf{14.22$\times$} & \textbf{0.00592} & \textbf{0.9713} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Exact CPU decode attention latency (ms) at context lengths $T{=}8\text{K}$ and $T{=}32\text{K}$ (all measured columns reported verbatim from \texttt{exp\_d1\_glimmer\_fused\_e2e.json}). Quantized rows use an unfused Python lookup table (\texttt{lut16[idx]}) that materializes FP32 before BLAS rather than a SIMD/CUDA \texttt{uint4} kernel; hence \texttt{smla\_r64\_fp32} is already $1.42{\times}$ faster than \texttt{fp32\_d128} at 32K while \texttt{smla\_r64\_4b\_fused} is $2.82$--$2.92{\times}$ faster than unfused \texttt{tq\_h\_2b}.}
+\label{tab:expd1_latency}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{Context} & \textbf{\texttt{fp32\_d128}} & \textbf{\texttt{smla\_r64\_fp32}} & \textbf{\texttt{smla\_r64\_4b}} & \textbf{\texttt{smla\_r32\_4b}} & \textbf{\texttt{tq\_h\_2b\_q\_rot}} & \textbf{\texttt{tq\_h\_2b\_unfused}} & \textbf{\texttt{kivi\_2b}} & \textbf{vs. TQ-2b unf.} & \textbf{vs. FP32} \\
+\midrule
+$T=8{,}192$ & 0.603 & 0.881 & 3.385 & 2.347 & 6.296 & 9.881 & 10.347 & 2.92$\times$ & 0.18$\times$ / 0.26$\times$ \\
+$T=32{,}768$ & 4.142 & \textbf{2.910} & 15.021 & 8.610 & 30.567 & 42.406 & 43.407 & 2.82$\times$ & 0.28$\times$ / 0.48$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Public cross-model validation on \textbf{Qwen/Qwen3-0.6B} with \textbf{all 28 layers compressed simultaneously} (non-repeating disjoint calibration 454 tokens / test 409 tokens; learned $\gamma_k$; 5-trial 5-digit Passkey exact retrieval). Notice the asymmetric law: low-rank $V$ ($r{=}64$) explodes PPL ($2{,}889.32$), whereas \SphereMLA $K$ + full-rank $V_{\text{had2,g64}}$ at 2.25~bpd beats both \texttt{TurboQuant-H+V} and \texttt{KIVI+V} with 5/5 Passkey. Honest limit: exact 5/5 Passkey breaks down at 1.00~bpd $K$.}
+\label{tab:expd2_qwen3}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Scheme (All 28 Layers)} & \textbf{bpd} & \textbf{Ratio} & \textbf{PPL $\downarrow$} & \textbf{$\Delta$PPL} & \textbf{Vocab KL $\downarrow$} & \textbf{Top-1 $\uparrow$} & \textbf{Passkey Acc.} & \textbf{Mean LogP} \\
+\midrule
+\texttt{FP16\_ref} & 16.000 & 1.00$\times$ & 77.890 & 0.000 & 0.00000 & 1.0000 & 5/5 (1.0) & $-0.0083$ \\
+\midrule
+\multicolumn{9}{l}{\textit{Key-only compression ($V{=}\text{FP16}$)}} \\
+\texttt{K\_kivi\_2b} & 2.500 & 6.40$\times$ & 95.702 & +17.812 & 0.26699 & 0.7255 & 5/5 (1.0) & $-0.0099$ \\
+\texttt{K\_svdq\_ball\_r64\_4b} & 2.250 & 7.11$\times$ & 101.433 & +23.543 & 0.48960 & 0.6716 & -- & -- \\
+\texttt{K\_qkmla1sc\_r64\_4b} & 2.125 & 7.53$\times$ & 109.589 & +31.699 & 0.52903 & 0.6716 & -- & -- \\
+\textbf{\texttt{K\_smla\_r64\_4b} (\SphereMLA)} & \textbf{2.000} & \textbf{8.00$\times$} & \textbf{112.061} & \textbf{+34.171} & 0.51560 & \textbf{0.6912} & \textbf{5/5 (1.0)} & \textbf{$-0.0038$} \\
+\texttt{K\_tq\_h\_2b} & 2.000 & 8.00$\times$ & 121.429 & +43.539 & 0.48146 & 0.6324 & 5/5 (1.0) & $-0.0034$ \\
+\texttt{K\_svdq\_ball\_r56\_4b\_iso2b} & 2.000 & 8.00$\times$ & 128.030 & +50.140 & 0.76224 & 0.5686 & 5/5 (1.0) & $-0.0043$ \\
+\textbf{\texttt{K\_smla\_r64\_2b} (\SphereMLA)} & \textbf{1.000} & \textbf{16.00$\times$} & \textbf{183.602} & \textbf{+105.712} & \textbf{1.05174} & \textbf{0.5613} & 0/5 (0.0) & $-1.3197$ \\
+\texttt{K\_smla\_r32\_4b} & 1.000 & 16.00$\times$ & 1164.412 & +1086.522 & 2.74404 & 0.3235 & -- & -- \\
+\texttt{K\_tq\_h\_1b} & 1.000 & 16.00$\times$ & 3443.962 & +3366.072 & 3.86434 & 0.2157 & 1/5 (0.2) & $-1.0333$ \\
+\midrule
+\multicolumn{9}{l}{\textit{Joint $(K+V)$ compression (all 28 layers)}} \\
+\texttt{KV\_smla\_r64\_4b\_V\_4b\_g64} & 3.250 & 4.92$\times$ & 108.198 & +30.308 & 0.51403 & 0.6618 & -- & -- \\
+\texttt{KV\_kivi\_2b\_V\_2b\_g64} & 2.500 & 6.40$\times$ & 166.911 & +89.021 & 0.97245 & 0.5270 & -- & -- \\
+\textbf{\texttt{KV\_smla\_r64\_4b\_V\_had2\_g64}} & \textbf{2.250} & \textbf{7.11$\times$} & \textbf{162.151} & \textbf{+84.261} & \textbf{0.94810} & \textbf{0.5392} & \textbf{5/5 (1.0)} & \textbf{$-0.0034$} \\
+\texttt{KV\_smla\_r64\_4b\_V\_2b\_g64} & 2.250 & 7.11$\times$ & 208.736 & +130.846 & 1.09597 & 0.5368 & -- & -- \\
+\texttt{KV\_tq\_h\_2b\_V\_2b\_g64} & 2.250 & 7.11$\times$ & 225.750 & +147.860 & 1.25064 & 0.5172 & 5/5 (1.0) & $-0.0790$ \\
+\texttt{KV\_smla\_r64\_4b\_V\_r64\_4b} \textit{(low-rank $V$)} & 2.125 & 7.53$\times$ & 2889.321 & +2811.431 & 4.25078 & 0.2132 & -- & -- \\
+\texttt{KV\_smla\_r64\_2b\_V\_2b\_g64} & 1.750 & 9.14$\times$ & 435.983 & +358.093 & 1.89909 & 0.4044 & -- & -- \\
+\texttt{KV\_tq\_h\_1b\_V\_2b\_g64} & 1.750 & 9.14$\times$ & 5196.647 & +5118.757 & 4.34782 & 0.1642 & -- & -- \\
+\texttt{KV\_smla\_r32\_4b\_V\_r32\_4b} \textit{(low-rank $V$)} & 1.125 & 14.22$\times$ & 35810.118 & +35732.228 & 6.56190 & 0.0809 & -- & -- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Muse Glimmer~1.5 exact KV-cache memory ledger (\texttt{exp\_b\_kv\_results.json}) for 39 local SWA ($W{=}2048$) + 13 global NoPE layers, alongside the cross-layer \texttt{xKV} negative diagnostic across the 13 Global-NoPE layers (top-64 Grassmann overlap vs.\ 0.2500 random baseline).}
+\label{tab:memory_xkv}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr|lrr}
+\toprule
+\textbf{KV Configuration (128K ctx)} & \textbf{Local MB} & \textbf{Global MB} & \textbf{Total MB} & \textbf{vs.\ Naive} & \textbf{vs.\ Hybrid} & \textbf{\texttt{xKV} 13L Global-NoPE} & \textbf{\texttt{k\_proj}} & \textbf{\texttt{v\_proj}} \\
+\midrule
+Naive 52L Full FP16 & 4992.00 & 1664.00 & 6656.00 & 0.00\% & $-282.09\%$ & Per-layer energy ($r{=}128$) & 0.7338 & 0.6982 \\
+Hybrid $W{=}2048$ FP16 & 78.00 & 1664.00 & 1742.00 & 73.83\% & 0.00\% & Shared 13L energy ($r{=}128$) & 0.5794 & 0.5572 \\
+Local FP16 + Global INT4 (g64) & 78.00 & 468.00 & 546.00 & 91.80\% & 68.66\% & Shared $g{=}2$ / $g{=}4$ ($r{=}128$) & 0.6661 / 0.6250 & 0.6365 / 0.5999 \\
+Local FP16 + Global 2b-eq (g64) & 78.00 & 234.00 & 312.00 & 95.31\% & 82.09\% & Top-64 Grassmann overlap & 0.2561 & 0.2290 \\
+\textbf{Local INT4 + Global 2b-eq (g64)} & \textbf{21.94} & \textbf{234.00} & \textbf{255.94} & \textbf{96.15\%} & \textbf{85.31\%} & Random baseline ($64/256$) & 0.2500 & 0.2500 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Falsified alternative compression directions evaluated under identical strict zero-leakage protocols on Muse Glimmer~1.5 (all refuted and archived as negative diagnostics).}
+\label{tab:negative_controls}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llp{7.5cm}l}
+\toprule
+\textbf{Candidate Direction} & \textbf{Closest Prior Art} & \textbf{Key Measured Result (Held-Out, Exact BF16)} & \textbf{Verdict} \\
+\midrule
+Cross-layer SwiGLU weight sharing & Verma et al.\ (2025); Khilar (2026) & Down-aligned cos $0.0871$--$0.0926$ (L08--11), $0.1037$--$0.1059$ (L36--39); Q2\_H256 rel.\ MSE $0.11809$ vs.\ $0.11810$; upper-bound \textbf{0.0029 bits saved}. & Negative \\
+52L Early-exit (no retraining) & LayerSkip (ACL 2024) & Top-1 agreement vs.\ L51: L16 $0.0\%$, L24 $0.0\%$, L32 $2.9\%$, L40 $15.9\%$, L44 $23.6\%$, \textbf{L48 $47.1\%$} (easy $47.4\%$ vs.\ hard $46.8\%$). & Negative \\
+Contiguous Block-MoE ($G{=}32$--$128$) & CMoE (ACL 2026); CATS/TEAL & Post-\texttt{post\_ffn\_norm} cos @ 25\% (L12): zero-router \texttt{static\_hot} \textbf{0.8707} ($54.8$\,ms, $1.56{\times}$) vs.\ \texttt{hybrid} 0.8655 vs.\ \texttt{cmoe} 0.8060 ($197.2$\,ms, $0.43{\times}$); scattered $430.7$\,ms ($0.20{\times}$). & Negative \\
+Cross-layer \texttt{xKV} (13 Global-NoPE) & xKV (ICML 2026) & Consecutive top-64 Grassmann overlap \textbf{0.2561} (\texttt{k\_proj}) and \textbf{0.2290} (\texttt{v\_proj}) vs.\ $0.2500$ random; shared $r{=}128$ loses $0.14$--$0.15$ energy. & Negative \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

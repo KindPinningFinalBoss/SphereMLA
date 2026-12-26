@@ -1,0 +1,72 @@
+% v1.1 Tesla T4 GPU tables populated verbatim from colab_t4_results.json
+
+\begin{table*}[t]
+\centering
+\caption{Standard \texttt{Salesforce/wikitext} (\texttt{wikitext-2-raw-v1}) 3-scale end-to-end validation on a real Tesla~T4 GPU (\texttt{2,048} disjoint train cal tokens / \texttt{2,044} test eval targets; all 12 rows per model). Across all 3 scales, 0-scalar \SphereMLA strictly beats 1-scalar \texttt{QK-Normed MLA} on PPL, VocabKL, and Top-1, and joint $(K{+}V)$ 2.25~bpd $\Delta$PPL shrinks monotonically with scale ($+33.678 \to +9.932 \to +0.129$). Honest caveats: \texttt{KIVI 2b} (2.50~bpd, $+25\%$ bits) leads $K$-only PPL on 0.6B/1.7B, \texttt{TQ-H 2b} holds a slight $K$-only VocabKL edge, and 4B $-0.997$ $\Delta$PPL reflects mild entropy smoothing ($\text{VocabKL}=0.30745$, $\text{Top-1}=79.35\%$).}
+\label{tab:wikitext2_3scale}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lr|rrr|rrr|rrr}
+\toprule
+ & & \multicolumn{3}{c|}{\textbf{Qwen3-0.6B} (28L, $r_{64}$ var 96.85\%)} & \multicolumn{3}{c|}{\textbf{Qwen3-1.7B} (28L, $r_{64}$ var 96.63\%)} & \multicolumn{3}{c}{\textbf{Qwen3-4B} (36L, $r_{64}$ var 96.56\%)} \\
+\textbf{Method} & \textbf{bpd} & \textbf{PPL ($\Delta$)} & \textbf{KL $\downarrow$} & \textbf{Top-1 $\uparrow$} & \textbf{PPL ($\Delta$)} & \textbf{KL $\downarrow$} & \textbf{Top-1 $\uparrow$} & \textbf{PPL ($\Delta$)} & \textbf{KL $\downarrow$} & \textbf{Top-1 $\uparrow$} \\
+\midrule
+\texttt{FP16\_ref} & 16.000 & 28.415 (0.000) & 0.00000 & 1.0000 & 21.696 (0.000) & 0.00000 & 1.0000 & 20.661 (0.000) & 0.00000 & 1.0000 \\
+\midrule
+\textbf{\texttt{K\_smla\_r64\_4b}} & \textbf{2.000} & \textbf{45.296} (+16.881) & 0.54851 & \textbf{0.6737} & \textbf{28.175} (+6.479) & 0.43257 & 0.7461 & \textbf{19.663} ($-$0.997) & 0.30745 & 0.7935 \\
+\texttt{K\_qkmla1sc\_r64\_4b} & 2.125 & 51.935 (+23.520) & 0.69667 & 0.6355 & 29.543 (+7.847) & 0.51807 & 0.7206 & 20.432 ($-$0.229) & 0.41056 & 0.7471 \\
+\texttt{K\_svdq\_r56\_4b\_iso2b} & 2.000 & 76.540 (+48.125) & 1.11913 & 0.5421 & 41.740 (+20.044) & 0.90002 & 0.6438 & 28.860 (+8.199) & 0.84752 & 0.6448 \\
+\texttt{K\_tq\_h\_2b} & 2.000 & 46.000 (+17.585) & 0.52075 & 0.6526 & 28.372 (+6.676) & 0.40674 & 0.7588 & 25.285 (+4.625) & 0.29460 & 0.8102 \\
+\texttt{K\_kivi\_2b} & 2.500 & 36.815 (+8.399) & 0.30430 & 0.7114 & 25.687 (+3.991) & 0.24850 & 0.7828 & 21.411 (+0.750) & 0.22708 & 0.8190 \\
+\texttt{K\_smla\_r64\_2b} & 1.000 & 81.055 (+52.639) & 1.16633 & 0.5245 & 37.490 (+15.794) & 0.86143 & 0.6243 & 23.929 (+3.268) & 0.65613 & 0.6962 \\
+\texttt{K\_tq\_h\_1b} & 1.000 & 188.023 (+159.608) & 2.18473 & 0.3434 & 82.706 (+61.010) & 1.87016 & 0.4423 & 51.591 (+30.930) & 1.30027 & 0.5832 \\
+\midrule
+\textbf{\texttt{KV\_smla\_r64\_4b\_V\_had2\_g64}} & \textbf{2.250} & 62.093 (+33.678) & 0.92752 & 0.5660 & \textbf{31.628} (+9.932) & \textbf{0.64037} & \textbf{0.6977} & \textbf{20.790} (+0.129) & 0.44809 & 0.7485 \\
+\texttt{KV\_tq\_h\_2b\_V\_2b\_g64} & 2.250 & 68.889 (+40.474) & 1.04690 & 0.5269 & 36.268 (+14.572) & 0.81530 & 0.6487 & 24.728 (+4.067) & 0.46186 & 0.7500 \\
+\texttt{KV\_kivi\_2b\_V\_2b\_g64} & 2.500 & 54.909 (+26.494) & 0.77112 & 0.5871 & 32.373 (+10.677) & 0.67903 & 0.6781 & 22.820 (+2.160) & 0.41737 & 0.7539 \\
+\texttt{KV\_smla\_r64\_4b\_V\_4b\_g64} & 3.250 & 46.155 (+17.740) & 0.57173 & 0.6614 & 28.486 (+6.790) & 0.44855 & 0.7436 & 20.020 ($-$0.640) & 0.32001 & 0.7916 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Left: 10-trial 5-digit Passkey exact retrieval on \textbf{Qwen/Qwen3-1.7B} ($T{=}1{,}939$, depths $5\%$--$95\%$, disjoint 2,048-tok WikiText-2 calibration). Right: Real Tesla~T4 (\texttt{sm\_75}, \texttt{Triton 3.8.0}, \textbf{8 KV heads, Batch=1}) $O(T)$ KV-scoring + softmax kernel latency (ms; 10 warmup + 40 CUDA-event iters).}
+\label{tab:t4_passkey_triton}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr|lrr}
+\toprule
+\textbf{Passkey Scheme (1.7B, $T{=}1939$)} & \textbf{bpd} & \textbf{Hits} & \textbf{Tok Acc} & \textbf{Mean LogP} & \textbf{T4 Kernel Latency (ms)} & \textbf{$T{=}8{,}192$} & \textbf{$T{=}32{,}768$} \\
+\midrule
+\texttt{FP16\_ref} & 16.00 & 10/10 & 1.00 & $-0.0111$ & \texttt{fp16\_d128} & 0.1772 & 0.7902 \\
+\textbf{\texttt{K\_smla\_r64\_4b}} & \textbf{2.00} & \textbf{10/10} & \textbf{1.00} & \textbf{$-0.0001$} & \texttt{smla\_r64\_fp16\_latent} & 0.1909 (0.93$\times$) & 0.2462 (3.21$\times$) \\
+\texttt{K\_svdq\_r56\_4b\_iso2b} & 2.00 & 10/10 & 1.00 & $-0.0006$ & \textbf{\texttt{smla\_r64\_triton\_uint4}} & \textbf{0.0730 (2.43$\times$)} & \textbf{0.1812 (4.36$\times$)} \\
+\texttt{K\_tq\_h\_2b} & 2.00 & 9/10 & 0.98 & $-0.2096$ & \texttt{smla\_r64\_pytorch\_lut4} & 0.5569 & 2.2372 \\
+\texttt{K\_kivi\_2b} & 2.50 & 10/10 & 1.00 & $-0.0033$ & \texttt{tq\_h\_2b\_q\_rot} & 1.1570 & 4.6094 \\
+\textbf{\texttt{KV\_smla\_r64\_4b\_V\_had2\_g64}} & \textbf{2.25} & \textbf{10/10} & \textbf{1.00} & \textbf{$-0.0000$} & \texttt{kivi\_2b} & 0.9997 & 4.1799 \\
+\texttt{KV\_tq\_h\_2b\_V\_2b\_g64} & 2.25 & 9/10 & 0.98 & $-0.1753$ & Speedup vs.\ \texttt{TQ-H} / \texttt{KIVI} & 15.8$\times$ / 13.7$\times$ & 25.4$\times$ / 23.1$\times$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Left: Real Tesla~T4 (\texttt{14.56\,GiB}) 28L serving VRAM sweep (\texttt{Qwen3-1.7B} dims, $T{=}2{,}048$, query-absorbed NoPE scoring path; eager Python \texttt{V\_2b} unpack limits packed \texttt{tok/s} vs.\ FP16, motivating a fused \texttt{uint2} FlashDecoding \texttt{V} kernel). Right: Enterprise 128K serving capacity (\textbf{binary GiB}; usable KV budget 74~GiB on H100-80GB, 180~GiB on B200-192GB; W4A16 weights $\approx 0.55$~B/param). $^\dagger$Uniform 2.25~bpd across all 52 layers ($0.239$~GiB $\approx 245$~MB vs.\ 255.94~MB in Table~\ref{tab:memory_xkv} for Local-4b + Global-2.25b). $^\ddagger$In \texttt{Llama-4-Scout}, \texttt{use\_qk\_norm} applies only to the 36 chunked-8K RoPE layers; adding 1 FP16 RMS scale on the 12 unnormalized Global-NoPE layers yields 2.375~bpd on NoPE ($1.047$~GiB total, $1{\to}13$ H100 / $16{\to}114$ B200 users, vs.\ $1.002$~GiB at uniform 2.25~bpd).}
+\label{tab:t4_serving_enterprise}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{r|rrr|rrr|lrrrr}
+\toprule
+ & \multicolumn{3}{c|}{\textbf{FP16 KV (T4, $T{=}2048$)}} & \multicolumn{3}{c|}{\textbf{\SphereMLA 2.25b ($T{=}2048$)}} & \multicolumn{5}{c}{\textbf{Enterprise 128K Serving Capacity (GiB/user)}} \\
+$B$ & \textbf{KV MB} & \textbf{Peak MB} & \textbf{tok/s} & \textbf{KV MB} & \textbf{Peak MB} & \textbf{tok/s} & \textbf{Model (128K ctx)} & \textbf{FP16} & \textbf{\SphereMLA} & \textbf{H100} & \textbf{B200} \\
+\midrule
+1 & 224.0 & 5932.8 & 32.7 & 31.5 & 5754.2 & 15.6 & Glimmer 1.5 (30B / 27.9B text)$^\dagger$ & 1.701 & 0.239 & 34$\to$245 & 96$\to$688 \\
+4 & 896.0 & 6606.0 & 130.3 & 126.0 & 5891.8 & 17.8 & Qwen3-32B (pre-RoPE) & 32.000 & 4.500 & 1$\to$12 & 5$\to$36 \\
+8 & 1792.0 & 7503.6 & 202.2 & 252.0 & 6075.2 & 36.9 & Gemma-3-27B (global RoPE $\theta{=}10^6$) & 10.406 & 1.463 & 5$\to$40 & 15$\to$112 \\
+16 & 3584.0 & 9298.8 & 340.4 & 504.0 & 6441.9 & 99.7 & Llama-4-Scout (109B / 17B-16E)$^\ddagger$ & 7.125 & 1.047$^\ddagger$ & 1$\to$13$^\ddagger$ & 16$\to$114$^\ddagger$ \\
+32 & 7168.0 & 12889.2 & 422.6 & \textbf{1008.0} & 7175.4 & 123.9 & \multicolumn{5}{c}{\textit{Usable HBM: 74\,GiB H100 / 180\,GiB B200 (W4 ${\approx}$0.55\,B/param)}} \\
+\textbf{64} & \multicolumn{3}{c|}{\textbf{CUDA OOM}} & \textbf{2016.0} & \textbf{8642.4} & \textbf{132.2} & \multicolumn{5}{c}{\textit{7.11$\times$ KV shrink (Glimmer/Qwen3/Gemma-3); 6.81$\times$ exact on Llama-4$^\ddagger$}} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}

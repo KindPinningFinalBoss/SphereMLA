@@ -1,0 +1,242 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{tcolorbox}
+\tcbuselibrary{theorems,skins,breakable}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newcommand{\SphereMLA}{\ensuremath{\textsc{SphereMLA}}\xspace}
+\usepackage{xspace}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\newtcolorbox{theorembox}[1][]{
+  colback=blue!3!white,
+  colframe=blue!45!black,
+  boxrule=0.6pt,
+  arc=2pt,
+  left=6pt,right=6pt,top=5pt,bottom=5pt,
+  title={#1}
+}
+
+\title{\textbf{SphereMLA: Zero-Scalar, Zero-Reconstruct KV-Cache Compression for QK-Norm LLMs via Fused Orthonormal Spherical Latents}}
+
+\author{
+  \textbf{Samrat Kafle}\\
+  University of the Cumberlands\\
+  \texttt{skafle48699@ucumberlands.edu}\\
+  ORCID: \href{https://orcid.org/0009-0009-5640-8914}{0009-0009-5640-8914}
+}
+\date{December 26, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Long-context inference in modern Large Language Models (LLMs) is bottlenecked by the key--value (KV) cache. Existing training-free compressors face an acute trade-off below 2.5 bits per dimension (bpd): full-rank rotated quantizers (\texttt{TurboQuant}, \texttt{PolarQuant}) waste bits on low-energy key directions, whereas unconstrained low-rank projections (\texttt{TransMLA}, \texttt{Palu}) break the per-head \texttt{qk\_norm} layers ubiquitous in modern LLMs (Muse Glimmer~1.5, Qwen3, Gemma-3, OLMo-2/3), and \texttt{QK-Normed MLA} still caches one dynamic RMS scalar per token ($+16/r$~bpd). We introduce \textbf{\SphereMLA}, a closed-form, training-free KV-cache compression framework built on a \emph{fused orthonormal \texttt{qk\_norm} commutation theorem}: for any column-orthonormal basis $U_K \in \mathbb{R}^{d\times r}$ ($U_K^\top U_K = I_r$) and signed Walsh--Hadamard matrix $R = H_r D$, the offline-fused basis $\widetilde{U}_K = U_K D H_r^\top$ remains strictly column-orthonormal, allowing us to fold the rotation into $W_K^{\text{fused}} = \widetilde{U}_K^\top W_K$ (\textbf{zero runtime Hadamard}) and commute exactly through \texttt{qk\_norm} ($\max|\Delta| \le 3.6{\times}10^{-6}$ vs.\ $2.89$--$7.98$ for non-orthonormal bases). Every cached latent lies on a fixed-radius hypersphere $\mathbb{S}^{r-1}(\sqrt{r})$, requiring \textbf{zero per-token scale metadata} while restoring softmax temperature better than 1-scalar ball projection, and enabling \textbf{zero-reconstruct query absorption} on Global-NoPE layers. Across 6 Global-NoPE layers of 30B Muse Glimmer~1.5, \SphereMLA ($r{=}64$, 4-bit, 2.00~bpd, $8{\times}$) cuts attention KL \textbf{3.86$\times$} vs.\ \texttt{TurboQuant-H 2b} ($0.1171$ vs.\ $0.4520$), \textbf{11.4$\times$} vs.\ \texttt{Pre-RoPE KVQuant 2b}, and \textbf{1.68$\times$} vs.\ \texttt{KIVI 2b} using 20\% fewer bits; on end-to-end 202,048-vocab logits (\texttt{L50}--\texttt{L51}), it achieves $\text{VocabKL}=0.00072$ and $99.14\%$ top-1 agreement. On public \texttt{Qwen/Qwen3-0.6B} with all 28 layers compressed simultaneously, \SphereMLA achieves lower perplexity ($112.06$ vs.\ $128.03$ iso-bit \texttt{SVDq/KVTC} and $121.43$ \texttt{TurboQuant-H 2b}) and $5/5$ exact 5-digit Passkey retrieval at both 2.00~bpd $K$ and 2.25~bpd joint $(K{+}V)$ (pairing spherical low-rank $K$ with full-rank $V_{\text{had2,g64}}$: $\text{PPL}=162.15$ vs.\ $225.75$ \texttt{TurboQuant-H+V} and $166.91$ \texttt{KIVI+V}). \emph{Live Tesla~T4 GPU scaling:} On standard \texttt{WikiText-2} across \texttt{Qwen3-0.6B/1.7B/4B}, joint $(K{+}V)$ 2.25~bpd $\Delta$PPL shrinks monotonically ($+33.68 \to +9.93 \to +0.13$), 0-scalar \SphereMLA beats 1-scalar \texttt{QK-Normed MLA} on all three scales, 10-trial $\sim$2K Passkey hits \textbf{10/10} on \texttt{1.7B} (vs.\ 9/10 \texttt{TQ-H}), our fused \texttt{sm\_75} Triton \texttt{uint4} kernel speeds up $O(T)$ KV scoring + softmax by \textbf{2.43$\times$/4.36$\times$} vs.\ FP16 at $T{=}8\text{K}/32\text{K}$, and packed \SphereMLA doubles batch capacity before OOM ($B{=}64$ OK vs.\ FP16 OOM). \emph{Honest crossover scope:} at $\ge 4.0$~bpd full-rank \texttt{KIVI}/\texttt{TurboQuant-H} win, and exact 5-digit Passkey degrades at 1.00~bpd $K$ ($0/5$ vs.\ $1/5$); \SphereMLA specifically targets the sub-2.5~bpd ($7{\times}$--$16{\times}$) regime.
+\end{abstract}
+
+\noindent\textbf{Keywords:} KV-cache compression, Multi-head Latent Attention (MLA), QK-Norm, RMSNorm, NoPE, RoPE, Walsh--Hadamard transform, Triton kernel, sub-2-bit quantization, Qwen3, long-context LLM inference.
+
+\section{Introduction}
+As context windows scale from 8K to 128K+ tokens, the key--value (KV) cache rapidly dominates GPU memory and decode bandwidth. Even in hybrid architectures such as Muse Glimmer~1.5 (39 local sliding-window layers with $W{=}2048$ and 13 global layers, reducing 128K FP16 KV cache from 6,656~MB to 1,742~MB), the remaining global layers still consume 1,664~MB---driving strong demand for training-free compression below 2.5 bits per dimension (bpd).
+
+Two major paradigms dominate post-training KV compression, yet each hits a fundamental barrier in the sub-2.5~bpd regime on modern \texttt{qk\_norm} LLMs~\citep{qwen3_2025,gemma3_2025,olmo2_2024}:
+\begin{enumerate}
+  \item \textbf{Isotropic full-rank rotated quantization.} \texttt{TurboQuant}~\citep{zandieh2026turboquant} and \texttt{PolarQuant}~\citep{han2025polarquant} apply random or Hadamard rotations to full-dimensional keys ($d{=}128$) to eliminate per-vector scales. However, real post-\texttt{qk\_norm} keys are strongly anisotropic: the top $r{=}64$ singular directions retain $94.7\%$--$98.9\%$ of key variance on Muse Glimmer~1.5 and $97.8\%$ on Qwen3-0.6B. At $\le 2.0$~bpd, isotropic quantizers waste bits on near-null dimensions and suffer sharp KL and perplexity degradation.
+  \item \textbf{Low-rank latent projection (GQA$\to$MLA).} \texttt{Palu}~\citep{chang2025palu}, \texttt{TransMLA}~\citep{meng2025transmla}, and \texttt{MHA2MLA}~\citep{ji2025mha2mla} project keys into a lower-rank latent space $c_t \in \mathbb{R}^r$, but unconstrained or balanced non-orthonormal bases do \emph{not} commute with per-head \texttt{qk\_norm}, creating massive normalization errors ($\max|\Delta| = 2.89$--$7.98$). Recent \texttt{QK-Normed MLA}~\citep{han2026qknormedmla} absorbs static $\gamma_k$ into $W_Q$ but must still store one dynamic inverse-RMS scalar per token ($+16/r$~bpd), which is $0.25$--$1.0$~bpd---up to one-third of a 2--3~bit budget---at $r\in\{16,32,64\}$. \texttt{MLAfication}~\citep{wang2026mlafication} instead relies on distillation.
+\end{enumerate}
+
+We resolve both barriers simultaneously with \textbf{\SphereMLA}, a zero-retraining, zero-scalar, zero-reconstruct KV-cache compression method. Figure~\ref{fig:arch_crossover} summarizes the architecture and the empirical sub-2.5~bpd crossover against state-of-the-art 2024--2026 baselines.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig1_architecture_crossover.pdf}
+\caption{\textbf{Left:} Offline-fused \SphereMLA pipeline folding a column-orthonormal basis $U_K$ and signed Walsh--Hadamard matrix $R=H_r D$ directly into $W_K^{\text{fused}}=\widetilde{U}_K^\top W_K$, eliminating runtime Hadamard transforms and per-token scale metadata while enabling zero-reconstruct query absorption on Global-NoPE layers. \textbf{Right:} Sub-2.5~bpd crossover across 6 Global-NoPE layers of Muse Glimmer~1.5 (\texttt{exp\_c}): \SphereMLA dominates $\le 2.5$~bpd ($8{\times}$--$32{\times}$), while full-rank \texttt{KIVI}/\texttt{TurboQuant-H} win at $\ge 4.0$~bpd.}
+\label{fig:arch_crossover}
+\end{figure*}
+
+\paragraph{Contributions.}
+\begin{itemize}
+  \item \textbf{Fused Orthonormal \texttt{qk\_norm} Theorem (\S\ref{sec:method}).} We prove that composing a column-orthonormal basis $U_K$ with a signed Walsh--Hadamard rotation yields an offline-fused orthonormal projection $\widetilde{U}_K = U_K D H_r^\top$ that eliminates \emph{both} runtime Hadamard transforms and dynamic per-token RMS scales, supports learned weights $\gamma_k \in \mathbb{R}^d$, enables zero-reconstruct query absorption on Global-NoPE layers, and preserves associative latent value accumulation under gated attention.
+  \item \textbf{0-Scalar Temperature Restoration \& Asymmetric $K/V$ Law (\S\ref{sec:experiments}).} We discover empirically that re-normalizing the latent onto the exact hypersphere $\mathbb{S}^{r-1}(\sqrt{r})$ strictly \emph{improves} KL over 1-scalar ball projection (\texttt{QK-Normed MLA}) while saving $16/r$~bpd. Across all 28 layers of \texttt{Qwen3-0.6B}, we further demonstrate a sharp asymmetry: $K$ is highly low-rank compressible, whereas low-rank $V$ ($r{=}64$) explodes PPL ($2{,}889.32$).
+  \item \textbf{Real Tesla~T4 GPU Scaling, Triton \texttt{uint4} Kernel \& Complete Controls (\S\ref{sec:experiments}, \S\ref{sec:negative}).} We validate on 30B Muse Glimmer~1.5, CPU \texttt{Qwen3-0.6B}, and a real Tesla~T4 GPU across \textbf{3 scales of standard \texttt{WikiText-2}} (\texttt{Qwen3-0.6B/1.7B/4B}, monotonic $\Delta$PPL collapse $+33.68 \to +9.93 \to +0.13$ at 2.25~bpd), \textbf{10/10 2K Passkey} (\texttt{1.7B} vs.\ 9/10 \texttt{TQ-H}), a fused \texttt{sm\_75} Triton \texttt{uint4} scoring kernel (\textbf{2.43$\times$/4.36$\times$ faster than FP16} at $T{=}8\text{K}/32\text{K}$), and 2$\times$ batch serving capacity before OOM ($B{=}64$ OK vs.\ FP16 OOM). We also document four falsified alternative directions (\texttt{xKV}, SwiGLU sharing, 52L early-exit, and Block-MoE).
+\end{itemize}
+
+\section{Related Work and Architecture Matrix}
+\label{sec:related}
+
+\paragraph{Low-bit KV-cache quantization.}
+\texttt{KIVI}~\citep{liu2024kivi} quantizes keys per-channel and values per-token to 2~bits (2.5~bpd effective with group-64 metadata). \texttt{KVQuant}~\citep{hooper2024kvquant} caches and quantizes keys \emph{pre-RoPE} to remove rotary phase mixing. \texttt{QuaRot}~\citep{ashkboos2024quarot} and \texttt{SpinQuant}~\citep{liu2025spinquant} use Hadamard and learned rotations to suppress outliers, while \texttt{QJL}~\citep{zandieh2024qjl}, \texttt{PolarQuant}~\citep{han2025polarquant}, and \texttt{TurboQuant}~\citep{zandieh2026turboquant} eliminate per-vector scales via polar or hyperspherical Hadamard transforms. \texttt{SPHERICAL KV}~\citep{chauhan2026sphericalkv} stores explicit radii and angle codes with custom kernels. Unlike these full-rank methods, \SphereMLA projects onto an orthonormal subspace \emph{offline-fused} with Hadamard before applying a fixed Gaussian Lloyd--Max codebook on $\mathbb{S}^{r-1}(\sqrt{r})$.
+
+\paragraph{Low-rank KV and MLA conversion.}
+\texttt{EigenAttention}~\citep{saxena2024eigenattention} and \texttt{Palu}~\citep{chang2025palu} apply post-training SVD projections to KV caches. \texttt{TransMLA}~\citep{meng2025transmla} and \texttt{MHA2MLA}~\citep{ji2025mha2mla} convert GQA models to DeepSeek-V2-style MLA~\citep{deepseek2024v2}. \texttt{SVDq}~\citep{svdq2025}, \texttt{KVTC}~\citep{kvtc2025}, \texttt{AATC}~\citep{aatc2026}, and \texttt{RateQuant}~\citep{ratequant2026} combine SVD/PCA decorrelation with mixed-precision or reverse water-filling bit allocation. \texttt{QK-Normed MLA}~\citep{han2026qknormedmla} handles post-projection \texttt{qk\_norm} by caching one dynamic inverse-RMS scalar per token; \texttt{MLAfication}~\citep{wang2026mlafication} uses calibrated distillation. \texttt{xKV}~\citep{chang2026xkv} aligns singular vectors across layers. \SphereMLA uniquely requires zero retraining, zero dynamic scalars, and zero runtime Hadamard, and explicitly outperforms \texttt{xKV} where Global-NoPE subspaces are near-orthogonal (\S\ref{sec:negative}).
+
+\paragraph{Hybrid NoPE/RoPE architectures.}
+Following \emph{RoPE to NoPE and Back Again}~\citep{yang2025ropetonope}, several modern models interleave local RoPE sliding-window layers with global NoPE layers. Table~\ref{tab:arch_matrix} records the exact verified schedule across seven major model families. Crucially, Gemma-3~\citep{gemma3_2025} uses global RoPE ($\theta{=}10^6$), not NoPE, whereas Muse Glimmer~1.5, SmolLM3, and Llama-4 (iRoPE) use true Global-NoPE layers that admit zero-reconstruct query absorption.
+
+\input{tables}
+
+\section{Method: Fused Orthonormal Spherical Latents}
+\label{sec:method}
+
+Let a transformer attention layer have head dimension $d$, query projection $W_Q$, key projection $W_K$, and per-head RMSNorm~\citep{qwen3_2025} applied after projection:
+\begin{align}
+  \tilde{q}_T &= \gamma_q \odot \operatorname{RMSNorm}_d(W_Q x_T;\epsilon), \\
+  \tilde{k}_t &= \gamma_k \odot \operatorname{RMSNorm}_d(W_K x_t;\epsilon),
+\end{align}
+where $\operatorname{RMSNorm}_d(v;\epsilon) = v / \sqrt{\frac{1}{d}\|v\|_2^2 + \epsilon}$ and $\gamma_k \in \mathbb{R}^d$ is either a learned scale vector (Qwen3, Gemma-3, OLMo-2) or $\gamma_k \equiv \mathbf{1}$ in the weightless case (Muse Glimmer~1.5).
+
+\begin{theorembox}[Theorem 1 (\SphereMLA --- Fused Orthonormal \texttt{qk\_norm} Commutation)]
+\small
+Let $U_K \in \mathbb{R}^{d\times r}$ ($r \le d$) be column-orthonormal ($U_K^\top U_K = I_r$), $D = \operatorname{diag}(\pm 1)$ Rademacher, and $H_r \in \mathbb{R}^{r\times r}$ normalized Walsh--Hadamard ($H_r^\top H_r = I_r$). Define $\widetilde{U}_K = U_K D H_r^\top$ and $W_K^{\text{fused}} = \widetilde{U}_K^\top W_K \in \mathbb{R}^{r\times d_{\text{model}}}$. Then:
+\begin{enumerate}\setlength\itemsep{1pt}\setlength\parskip{0pt}
+  \item \textbf{Isometry:} $\widetilde{U}_K^\top \widetilde{U}_K = I_r$.
+  \item \textbf{Exact \texttt{qk\_norm} commutation:} For $c_t = W_K^{\text{fused}} x_t$,
+  \begin{equation}
+  \begin{aligned}
+    &\operatorname{RMSNorm}_d(\widetilde{U}_K c_t;\,\epsilon) \\
+    &\quad= \sqrt{\tfrac{d}{r}}\,\widetilde{U}_K\,\operatorname{RMSNorm}_r\!\left(c_t;\,\tfrac{d}{r}\epsilon\right).
+  \end{aligned}
+  \label{eq:commutation}
+  \end{equation}
+  \item \textbf{Zero-scalar caching:} $z_t = \operatorname{RMSNorm}_r(c_t; \frac{d}{r}\epsilon) \in \mathbb{S}^{r-1}(\sqrt{r})$ is already Hadamard-mixed, enabling fixed-codebook $\hat{z}_t = Q_{\text{fixed}}(z_t)$ with \textbf{zero scale metadata} and \textbf{zero runtime Hadamard}.
+  \item \textbf{NoPE query absorption:} On Global-NoPE layers,
+  \begin{equation}
+  \begin{aligned}
+    \tilde{q}_T^\top \tilde{k}_t &\approx \bigl(\sqrt{\tfrac{d}{r}}\,\widetilde{U}_K^\top(\gamma_k \odot \tilde{q}_T)\bigr)^\top \hat{z}_t,
+  \end{aligned}
+  \label{eq:absorption}
+  \end{equation}
+  and on RoPE layers, pre-RoPE reconstruction is $\gamma_k \odot (\sqrt{\frac{d}{r}}\,\widetilde{U}_K \hat{z}_t)$.
+\end{enumerate}
+\end{theorembox}
+
+\begin{proof}
+First, $\widetilde{U}_K^\top \widetilde{U}_K = H_r D U_K^\top U_K D H_r^\top = H_r D^2 H_r^\top = H_r H_r^\top = I_r$. Second, $\|\widetilde{U}_K c_t\|_2^2 = c_t^\top \widetilde{U}_K^\top \widetilde{U}_K c_t = \|c_t\|_2^2$. Substituting into the RMS denominator yields
+\[
+  \sqrt{\frac{1}{d}\|\widetilde{U}_K c_t\|_2^2 + \epsilon}
+  = \sqrt{\frac{r}{d}}\,\sqrt{\frac{1}{r}\|c_t\|_2^2 + \frac{d}{r}\epsilon},
+\]
+so factoring out $\widetilde{U}_K$ establishes~\eqref{eq:commutation} identically. Third, because $H_r^\top$ acts on the latent coordinates inside $W_K^{\text{fused}} = H_r D U_K^\top W_K$, each coordinate of $c_t$ is already Hadamard-mixed during the standard linear projection---requiring zero runtime transform at cache write or decode. Finally, since $\gamma_k$ sits outside $\operatorname{RMSNorm}_d$, the dot product $\tilde{q}_T^\top (\gamma_k \odot \sqrt{\frac{d}{r}}\widetilde{U}_K \hat{z}_t) = (\sqrt{\frac{d}{r}}\widetilde{U}_K^\top(\gamma_k \odot \tilde{q}_T))^\top \hat{z}_t$ moves $\gamma_k$ and $\widetilde{U}_K$ entirely onto the query side on NoPE layers.
+\end{proof}
+
+\paragraph{Why 0-scalar sphere beats 1-scalar ball.}
+Let a true normalized key decompose as $k_{\text{norm}} = k_\parallel + k_\perp$ with energy retention $\eta_t = \|U_K^\top k_{\text{norm}}\|_2^2 / d \le 1$. \texttt{QK-Normed MLA}~\citep{han2026qknormedmla} projects $k_{\text{norm}}$ onto the $r$-dimensional ball ($c_{\text{ball}} = U_K^\top k_{\text{norm}}$, norm $\sqrt{\eta_t d}$), costing an extra FP16 scalar ($+16/r$~bpd) to represent $\sqrt{\eta_t}$. By contrast, \SphereMLA re-normalizes $c_t$ onto the exact sphere $\mathbb{S}^{r-1}(\sqrt{r})$, scaling each projected key by $1/\sqrt{\eta_t}$. Because $\eta_t$ is tightly concentrated near $1$ on principal subspaces ($\bar{\eta} = 0.947$--$0.981$ at $r{=}64$, $p_{95}$ inflation $1.02$--$1.06{\times}$), this saves $16/r$~bpd \emph{and} restores the exact key norm expected by the pretrained softmax temperature---reducing KL divergence at every rank (\S\ref{sec:experiments}).
+
+\paragraph{Offline calibration and gated value accumulation.}
+Given a disjoint calibration set of raw keys, we form the per-KV-head empirical covariance of unit-normalized pre-RoPE keys and set $U_K \in \mathbb{R}^{d\times r}$ to its top-$r$ eigenvectors. For models with attention output gating ($\text{gate\_proj}$, such as Muse Glimmer~1.5), static fusion of $W_O U_V$ is blocked by the elementwise sigmoid gate; however, linearity still allows associative latent value accumulation before gating: $U_V (\sum_t A_{T,t} c_{V,t}) \odot \sigma(W_{\text{gate}} x_T)$, which we verify to machine precision ($\max|\Delta| \le 1.91{\times}10^{-6}$).
+
+\paragraph{Quantization budget accounting.}
+A fixed 4-bit Gaussian Lloyd--Max codebook (16 centroids shared globally, zero per-token scale) at rank $r$ requires exactly $4r/d$ bpd (e.g., $2.00$~bpd at $r{=}64$, $1.00$~bpd at $r{=}32$, $0.50$~bpd at $r{=}16$ for $d{=}128$). By contrast, a 1-scalar ball method adds $+16/r$~bpd of FP16 norm metadata, and group-64 \texttt{SVDq}/\texttt{KVTC} adds $32/128 = +0.25$~bpd for scale+zero metadata. At a strict iso-bit budget of $2.000$~bpd, eliminating metadata lets \SphereMLA allocate $r{=}64$ principal dimensions instead of $r{=}56$ ($+8$ dimensions).
+
+\section{Experiments}
+\label{sec:experiments}
+
+Sections~\ref{sec:experiments}.1--\ref{sec:experiments}.3 and~\ref{sec:negative} run strictly on CPU with disjoint, zero-leakage calibration and held-out test sets on (1) \textbf{Muse Glimmer~1.5} (30B / 27.9B text, hybrid 39L local-RoPE / 13L Global-NoPE, weightless \texttt{qk\_norm}, 202,048 vocabulary), and (2) public Apache-2.0 \textbf{\texttt{Qwen/Qwen3-0.6B}} (28L GQA 16Q/8KV, learned $\gamma_k$, all layers compressed simultaneously). Section~\ref{sec:t4_gpu} scales evaluation to a real \textbf{Tesla~T4 GPU} (\texttt{14.56\,GiB}, \texttt{Triton 3.8.0}) across \textbf{\texttt{Qwen3-0.6B}, \texttt{1.7B}, and \texttt{4B}} on standard \texttt{WikiText-2}, 10-trial $\sim$2K Passkey, and fused \texttt{sm\_75} Triton \texttt{uint4} kernels.
+
+\subsection{Numerical Proof of Commutation and Fusion}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig4_norm_commutation_error.pdf}
+\caption{Log-scale \texttt{qk\_norm} commutation error (top) across Muse Glimmer~1.5 Global-NoPE layers: orthonormal $\widetilde{U}_K$ stays at machine precision ($\le 3.6{\times}10^{-6}$) vs.\ $2.89$--$7.98$ for non-orthonormal bases ($1.2\text{M}{\times}$--$3.0\text{M}{\times}$ worse). Bottom: 0-scalar sphere strictly beats 1-scalar ball KL at every rank $r\in\{16,32,64\}$.}
+\label{fig:commutation}
+\end{figure}
+
+Across Muse Glimmer~1.5 layers \texttt{L03, L19, L39, L51} (Figure~\ref{fig:commutation}), exact column-orthonormal commutation~\eqref{eq:commutation} achieves $\max|\Delta| \in [1.19{\times}10^{-6}, 3.58{\times}10^{-6}]$ in FP32, whereas balanced non-orthonormal \texttt{TransMLA}/\texttt{Palu} bases suffer $\max|\Delta| \in [2.89, 7.98]$ ($1.2\text{M}{\times}$--$3.0\text{M}{\times}$ worse). On \texttt{L51}, offline-fused $\widetilde{U}_K = U_K D H_r^\top$ preserves orthonormality to $2.38{\times}10^{-7}$--$3.58{\times}10^{-7}$, matches unfused quantized latents with \textbf{100.00\% exact 4-bit code match} (\texttt{q4\_code\_match\_frac = 1.0}), and satisfies weighted-$\gamma_k$ query absorption to $\max|\Delta| \le 2.14{\times}10^{-4}$ logit error. Associative gated-value latent accumulation holds to $\max|\Delta| = 5.36{\times}10^{-7}$--$1.91{\times}10^{-6}$.
+
+\subsection{Muse Glimmer 1.5: 6L Attention, 202k-Vocab Logits, Latency, and 128K Memory}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig3_glimmer_vocab_latency_memory.pdf}
+\caption{Muse Glimmer~1.5 end-to-end 202,048-vocab logits (\texttt{L50}--\texttt{L51}), honest CPU decode latency at $T{=}8\text{K}/32\text{K}$ (all measured columns, Python LUT noted), and 128K KV-cache memory ledger ($6{,}656 \to 1{,}742 \to 312 \to 255.94$\,MB).}
+\label{fig:glimmer_e2e}
+\end{figure*}
+
+Table~\ref{tab:expc_full} reports all 27 evaluated schemes averaged across 6 Global-NoPE layers (\texttt{L03, L15, L19, L27, L39, L51}):
+\begin{itemize}
+  \item \textbf{At 2.00~bpd ($8{\times}$ K):} \SphereMLA ($r{=}64$, 4b) achieves $\text{KL}=0.11710$, $\cos=0.9796$, top-1 $=0.737$, cutting KL \textbf{3.86$\times$} vs.\ \texttt{TurboQuant-H 2b} ($0.45200$), \textbf{11.4$\times$} vs.\ \texttt{Pre-RoPE KVQuant 2b} ($1.33584$), and \textbf{1.68$\times$} vs.\ \texttt{KIVI 2b} ($0.19654$, 2.50~bpd---20\% more bits).
+  \item \textbf{0-scalar sphere beats 1-scalar ball:} At every FP16 and 4-bit rank ($r{=}64,32,16$), 0-scalar \SphereMLA strictly lowers KL vs.\ 1-scalar \texttt{QK-Normed MLA} (e.g., $r{=}64$ 4b: $0.11710$ vs.\ $0.12851$; $r{=}32$ 4b: $0.28108$ vs.\ $0.32515$) while saving $0.125$--$0.25$~bpd.
+  \item \textbf{At 1.00~bpd ($16{\times}$) and 0.50~bpd ($32{\times}$):} \SphereMLA ($r{=}32$, 4b) cuts KL \textbf{3.10$\times$} vs.\ \texttt{TurboQuant-H 1b} ($0.28108$ vs.\ $0.87216$), and $r{=}16$, 4b retains $0.8989$ cosine at 32$\times$ compression.
+  \item \textbf{High-precision crossover:} At $\ge 4.0$~bpd, full-rank \texttt{KIVI 4b} ($\text{KL}=0.00834$) and \texttt{TurboQuant-H 4b} ($\text{KL}=0.04218$) outperform low-rank projection. We also note that 1-bit QJL residual sketching (\texttt{K\_turboq\_h\_1b\_qjl1\_r128}, 2.125~bpd) degraded KL to $1.27844$ on peaked softmax rows.
+\end{itemize}
+
+Table~\ref{tab:expd1_logits} verifies end-to-end 202,048-vocab logits on Muse Glimmer~1.5 (\texttt{L50}--\texttt{L51} $\to$ exact uncentered \texttt{RMSNorm($w$)} $\to$ \texttt{lm\_head} with softcap, $n{=}349$ held-out tokens). \texttt{K\_smla\_r64\_4b\_V\_fp16} reaches $\text{VocabKL}=0.00072$ and $99.14\%$ top-1 agreement (vs.\ $0.00338$ \texttt{TQ-H 2b} and $0.00113$ \texttt{KIVI 2b}). Under joint $(K{+}V)$ compression, \texttt{KV\_smla\_r64\_4b\_V\_4b\_g64} (3.25~bpd) preserves $99.14\%$ top-1 ($\text{VocabKL}=0.00075$), and \texttt{KV\_smla\_r64\_4b\_V\_r64\_4b} (2.125~bpd, $7.53{\times}$) achieves $\text{VocabKL}=0.00292$ vs.\ $0.00596$ for \texttt{TQ-H 2b+V\_2b} and $0.00403$ for \texttt{KIVI 2b+V\_2b}.
+
+Table~\ref{tab:expd1_latency} reports honest CPU decode latency (all measured columns). In FP32, \texttt{smla\_r64\_fp32} is already \textbf{1.42$\times$ faster} than \texttt{fp32\_d128} at $T{=}32\text{K}$ ($2.910$\,ms vs.\ $4.142$\,ms). In 4-bit Python prototype code, \texttt{lut16[idx]} materializes FP32 before BLAS rather than using a fused SIMD/CUDA \texttt{uint4} kernel; even so, fused \texttt{smla\_r64\_4b} ($15.021$\,ms at 32K) is \textbf{2.82$\times$ faster} than unfused \texttt{tq\_h\_2b} ($42.406$\,ms), \textbf{2.04$\times$ faster} than \texttt{tq\_h\_2b\_q\_rot} ($30.567$\,ms), and \textbf{2.89$\times$ faster} than \texttt{kivi\_2b} ($43.407$\,ms). Table~\ref{tab:memory_xkv} shows the exact 128K KV-cache memory ledger: hybrid SWA-2048 drops naive 6,656~MB to 1,742~MB, and 4b-local / 2b-eq-global shrinks total 128K KV to \textbf{255.94~MB} ($96.15\%$ vs.\ naive, $85.31\%$ vs.\ hybrid FP16).
+
+\subsection{Cross-Model End-to-End Validation: Qwen/Qwen3-0.6B (All 28 Layers)}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig2_qwen3_e2e_asymmetry.pdf}
+\caption{\textbf{Qwen/Qwen3-0.6B} (all 28 layers compressed simultaneously, non-repeating disjoint split): iso-bit 2.00~bpd $K$ and 2.25~bpd joint $(K{+}V)$ perplexity and top-1 agreement, 1.00~bpd collapse prevention, asymmetric low-rank $V$ explosion ($2{,}889.32$ vs.\ $162.15$), and Glimmer~1.5 \texttt{xKV} cross-layer subspace overlap ($0.2561$ vs.\ $0.2500$ random).}
+\label{fig:qwen3_asymmetry}
+\end{figure*}
+
+To prove universality beyond Muse Glimmer~1.5, Table~\ref{tab:expd2_qwen3} and Figure~\ref{fig:qwen3_asymmetry} compress \textbf{all 28 layers simultaneously} of public Apache-2.0 \texttt{Qwen/Qwen3-0.6B} (learned $\gamma_k$, 100\% non-repeating disjoint 454-token calibration / 409-token test text, plus 5-trial 5-digit Passkey retrieval). Key findings:
+\begin{itemize}
+  \item \textbf{Iso-bit 2.000~bpd $K$ win:} \SphereMLA ($r{=}64$, 4b) achieves $\text{PPL}=112.061$, top-1 $=69.12\%$, and \textbf{5/5 exact Passkey} ($\text{logp}=-0.0038$), beating both \texttt{TurboQuant-H 2b} ($\text{PPL}=121.429$, top-1 $=63.24\%$) and strict iso-bit \texttt{SVDq/KVTC} ($r{=}56$, 4b + 32b metadata: $\text{PPL}=128.030$, top-1 $=56.86\%$)---proving that eliminating metadata buys $+8$ valuable principal dimensions.
+  \item \textbf{1.000~bpd collapse prevention:} \SphereMLA ($r{=}64$, 2b) stays coherent ($\text{PPL}=183.602$, top-1 $=56.13\%$), whereas \texttt{TurboQuant-H 1b} collapses to $\text{PPL}=3{,}443.962$ ($18.8{\times}$ worse).
+  \item \textbf{Asymmetric $K$/$V$ law:} Compressing values with low rank ($r{=}64$, 4b) explodes 28-layer PPL to \textbf{2,889.321} (and $r{=}32$ to $35{,}810.118$). Pairing \SphereMLA keys ($r{=}64$, 4b) with full-rank Hadamard values ($V_{\text{had2,g64}}$) at \textbf{2.250~bpd total KV} ($7.11{\times}$) delivers $\text{PPL}=162.151$, top-1 $=53.92\%$, and \textbf{5/5 Passkey} ($\text{logp}=-0.0034$)---beating \emph{both} \texttt{TurboQuant-H 2b+V\_2b} ($2.250$~bpd, $\text{PPL}=225.750$, $\text{logp}=-0.0790$) \emph{and} \texttt{KIVI 2b+V\_2b} ($2.500$~bpd, $\text{PPL}=166.911$, top-1 $=52.70\%$).
+\end{itemize}
+
+\input{tables_v11}
+
+\subsection{Real Tesla T4 GPU Scaling, Triton \texttt{uint4} Kernel, and Serving Economics}
+\label{sec:t4_gpu}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig5_t4_gpu_scaling_triton.pdf}
+\caption{\textbf{Real Tesla~T4 GPU (\texttt{14.56\,GiB}, \texttt{sm\_75}, \texttt{Triton 3.8.0}) verification:} (a) 3-scale standard \texttt{WikiText-2} scaling law (\texttt{Qwen3-0.6B/1.7B/4B}, joint $(K{+}V)$ 2.25~bpd $\Delta$PPL collapses $+33.68 \to +9.93 \to +0.13$); (b) fused \texttt{sm\_75} Triton \texttt{uint4} $O(T)$ KV-scoring + softmax latency at $T{=}8\text{K}/32\text{K}$ ($2.43{\times}/4.36{\times}$ faster than FP16); (c) 28L \texttt{Qwen3-1.7B} $T{=}2048$ serving sweep where FP16 OOMs at $B{=}64$ while packed \SphereMLA runs cleanly at $8{,}642$\,MB ($7.11{\times}$ smaller KV).}
+\label{fig:t4_scaling}
+\end{figure*}
+
+To evaluate \SphereMLA on real GPU hardware and standard benchmarks, we execute the full suite on a \textbf{Tesla~T4} (\texttt{14.56\,GiB}, \texttt{PyTorch 2.14.1+cu130}, \texttt{Triton 3.8.0}) using strictly disjoint \texttt{Salesforce/wikitext} (\texttt{wikitext-2-raw-v1}) splits (\texttt{2,048} train calibration tokens / \texttt{2,044} test eval targets; Tables~\ref{tab:wikitext2_3scale}--\ref{tab:t4_serving_enterprise} and Figure~\ref{fig:t4_scaling}):
+\begin{itemize}
+  \item \textbf{3-scale replication \& 0-scalar win:} Across \texttt{Qwen3-0.6B} (28L), \texttt{1.7B} (28L), and \texttt{4B} (36L), 0-scalar \SphereMLA ($2.000$~bpd) strictly beats 1-scalar \texttt{QK-Normed MLA} ($2.125$~bpd) on \emph{every} metric (PPL, VocabKL, and Top-1): $45.296$ vs.\ $51.935$, $28.175$ vs.\ $29.543$, and $19.663$ vs.\ $20.432$. Joint $(K{+}V)$ 2.25~bpd $\Delta$PPL shrinks monotonically with model scale ($+33.678 \to +9.932 \to +0.129$), beating \texttt{TQ-H+V} ($2.25$~bpd) on all 3 scales and \texttt{KIVI+V} ($2.50$~bpd) on both 1.7B ($31.628$ vs.\ $32.373$) and 4B ($20.790$ vs.\ $22.820$).
+  \item \textbf{10-trial $\sim$2K Passkey (\texttt{Qwen3-1.7B}, $T{=}1{,}939$, depths 5\%--95\%):} \SphereMLA achieves \textbf{10/10 exact 5-digit retrieval} at both 2.00~bpd $K$ ($\text{logp}=-0.0001$) and 2.25~bpd joint $(K{+}V)$ ($\text{logp}=-0.0000$), vs.\ \textbf{9/10} for \texttt{TurboQuant-H} ($\text{logp}=-0.2096 / -0.1753$).
+  \item \textbf{Fused \texttt{sm\_75} Triton \texttt{uint4} kernel:} On the pre-absorbed $r{=}64$ $O(T)$ KV-scoring + softmax kernel (nibble-packed \texttt{uint4}, 10 warmup + 40 CUDA-event iters), \SphereMLA runs in \textbf{0.0730\,ms} at $T{=}8\text{K}$ (\textbf{2.43$\times$} faster than FP16 \texttt{0.1772\,ms}, $15.8{\times}$ vs.\ \texttt{TQ-H}, $13.7{\times}$ vs.\ \texttt{KIVI}) and \textbf{0.1812\,ms} at $T{=}32\text{K}$ (\textbf{4.36$\times$} faster than FP16 \texttt{0.7902\,ms}, $25.4{\times}$ vs.\ \texttt{TQ-H}, $23.1{\times}$ vs.\ \texttt{KIVI}).
+  \item \textbf{Serving sweep \& enterprise 128K capacity:} On 28L \texttt{Qwen3-1.7B} dimensions ($T{=}2{,}048$, query-absorbed NoPE scoring path), FP16 hits $12{,}889.2$\,MB at $B{=}32$ ($7{,}168$\,MB KV) and \textbf{CUDA OOMs at $B{=}64$}, whereas packed \SphereMLA (2.25~bpd) runs $B{=}64$ cleanly at $8{,}642.4$\,MB ($2{,}016$\,MB KV, $7.11{\times}$ shrink). Table~\ref{tab:t4_serving_enterprise} projects exact binary-GiB 128K capacity across Muse Glimmer~1.5 (30B / 27.9B text), Qwen3-32B, Gemma-3-27B (global RoPE $\theta{=}10^6$), and Llama-4-Scout (109B / 17B-16E, accounting for unnormalized NoPE layers adding 1 FP16 RMS scale: $1.047$~GiB/user).
+\end{itemize}
+
+\section{Negative Diagnostics and Falsified Alternatives}
+\label{sec:negative}
+Before selecting \SphereMLA, we systematically tested and falsified four alternative compression hypotheses under identical strict zero-leakage protocols (Table~\ref{tab:negative_controls}):
+\begin{enumerate}
+  \item \textbf{Cross-layer \texttt{xKV} across Global-NoPE layers:} Consecutive top-64 Grassmann overlap across Muse Glimmer~1.5's 13 Global-NoPE layers (spaced 4 apart) is $0.2561$ (\texttt{k\_proj}) and $0.2290$ (\texttt{v\_proj}), indistinguishable from the $0.2500$ random baseline; shared $r{=}128$ loses $0.14$--$0.15$ energy vs.\ per-layer SVD, justifying per-layer \SphereMLA.
+  \item \textbf{Permutation-aligned cross-layer SwiGLU weight sharing:} Extending \citet{verma2025merging} to 3-matrix SwiGLU layers yields only $0.0871$--$0.1059$ down-aligned cosine and at most $0.0029$ bits saved, echoing \citet{khilar2026subspace}.
+  \item \textbf{52-layer zero-retraining early exit:} Unlike \citet{elhoushi2024layerskip}, unmodified Muse Glimmer~1.5 achieves only $47.1\%$ top-1 agreement even at \texttt{L48} (skipping 3/52 layers).
+  \item \textbf{Contiguous Block-MoE vs.\ static hot prefix:} Evaluated post-\texttt{post\_feedforward\_layernorm} against \texttt{CMoE}~\citep{pei2026cmoe} and \texttt{CATS}/\texttt{TEAL}~\citep{lee2024cats,liu2025teal}, zero-router \texttt{static\_hot} (25\% active) beats \texttt{cmoe\_block\_router} by $+3.9$ to $+6.5$ cosine points across \texttt{L01/L12/L26/L48} and ties/beats \texttt{hybrid} even at $G{=}128$, while running $1.56$--$3.74{\times}$ faster than dense BF16 on CPU vs.\ $0.43$--$2.10{\times}$ for \texttt{block\_moe\_loop}.
+\end{enumerate}
+
+\section{Limitations and Honest Crossover Scope}
+\label{sec:limitations}
+\begin{itemize}
+  \item \textbf{High-bit crossover ($\ge 4.0$~bpd):} \SphereMLA is specifically a sub-2.5~bpd ($7{\times}$--$16{\times}$) compressor. At $\ge 4.0$~bpd, full-rank \texttt{KIVI 4b} and \texttt{TurboQuant-H 4b} achieve lower KL and should be preferred.
+  \item \textbf{Extreme 1.00~bpd Passkey retrieval:} On \texttt{Qwen3-0.6B}, \SphereMLA maintains 5/5 (100\%) exact 5-digit Passkey retrieval at $2.00$~bpd $K$ and $2.25$~bpd joint $(K{+}V)$, but degrades to $0/5$ at $1.00$~bpd $K$ (vs.\ $1/5$ for \texttt{TurboQuant-H 1b}).
+  \item \textbf{Kernel implementation gap \& full Pareto caveats:} On Tesla~T4, our fused \texttt{sm\_75} Triton \texttt{uint4} kernel speeds up pre-absorbed $O(T)$ KV scoring + softmax by $2.43{\times}/4.36{\times}$ vs.\ FP16, while end-to-end 28L packed decode (\texttt{132.22 tok/s} at $B{=}64$ vs.\ FP16 \texttt{422.59 tok/s} at $B{=}32$) is currently bottlenecked by eager PyTorch \texttt{V\_2b} unpacking---making a fused \texttt{uint2} FlashDecoding \texttt{V} kernel the direct next systems step. On \texttt{WikiText-2}, higher-budget \texttt{KIVI 2b} ($2.50$~bpd, $+25\%$ bits) leads $K$-only PPL on 0.6B/1.7B, \texttt{TQ-H 2b} holds a slight $K$-only VocabKL edge ($0.521/0.407/0.295$ vs.\ $0.549/0.433/0.307$), and Qwen3-4B's $-0.997$ $\Delta$PPL reflects mild entropy smoothing ($\text{VocabKL}=0.30745$, $\text{Top-1}=79.35\%$), never exceeding FP16 fidelity.
+  \item \textbf{Evaluation scale:} While this version validates 3-scale standard \texttt{WikiText-2} up to \texttt{Qwen3-4B} (\texttt{2,048} cal / \texttt{2,044} eval tokens) and 10-trial $\sim$2K Passkey on \texttt{Qwen3-1.7B} on a live Tesla~T4 GPU, evaluating full 32K--128K \texttt{RULER}/\texttt{LongBench} benchmarks and 32B--109B live multi-GPU deployments remains future work.
+\end{itemize}
+
+\section{Conclusion}
+We presented \SphereMLA, a closed-form, training-free KV-cache compression framework for \texttt{qk\_norm} LLMs built on offline-fused orthonormal spherical latents ($\widetilde{U}_K = U_K D H_r^\top$). \SphereMLA requires zero runtime Hadamard transforms, zero per-token scale metadata, and zero key reconstruction on Global-NoPE layers, while strictly improving KL over 1-scalar ball projection via hyperspherical temperature restoration. Empirically, \SphereMLA sets a strong Pareto frontier in the sub-2.5~bpd ($7{\times}$--$16{\times}$) regime on both 30B Muse Glimmer~1.5 and 28-layer \texttt{Qwen/Qwen3-0.6B} (5/5 exact Passkey), and on a live Tesla~T4 GPU scales monotonically across \texttt{Qwen3-0.6B/1.7B/4B} on \texttt{WikiText-2} ($+33.68 \to +9.93 \to +0.13$ $\Delta$PPL at 2.25~bpd), hits 10/10 2K Passkey (\texttt{1.7B}), achieves $2.43{\times}/4.36{\times}$ \texttt{sm\_75} Triton \texttt{uint4} scoring speedups over FP16, and doubles batch capacity before OOM ($B{=}64$ OK vs.\ FP16 OOM).
+
+\clearpage
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}
