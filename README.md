@@ -11,6 +11,17 @@
 
 ![SphereMLA Before vs. After Architecture Flowchart](figures/SphereMLA_Before_After_Flowchart.png)
 
+> **Interactive Visualizer & 40-Second Explainer Video:** [Try the live GPU Memory Simulator & Watch the 40s Video](https://kindpinningfinalboss.github.io/SphereMLA/)
+
+<details open>
+<summary><strong>Plain-English Visual Guide (3 Cards: Comparison • The "Globe Trick" • Proof & Impact)</strong></summary>
+
+| 4 Ways to Fix AI Memory | The "Globe Trick" (Zero Jargon) | Live Proof & What Changes Now |
+| :---: | :---: | :---: |
+| ![4 Ways to Fix AI Memory](figures/Card1_Compare_4_Fixes.png) | ![The Globe Trick](figures/Card2_The_Globe_Trick.png) | ![Proof and What Changes](figures/Card3_Proof_And_What_Changes.png) |
+
+</details>
+
 `SphereMLA` is a **training-free, distillation-free** KV-cache compression method for modern Large Language Models equipped with per-head `qk_norm` across **3 distinct model families** (**Muse Glimmer 1.5**, **Alibaba `Qwen3` [`0.6B/1.7B/4B`]**, and **Google `Gemma-3` [`1B-IT/4B-IT`, `hd=256`]**, plus architectural compatibility with **SmolLM3**, **Llama-4 iRoPE**, and **OLMo-2/3**). By fusing a signed Walsh–Hadamard transform directly into a column-orthonormal basis offline, `SphereMLA` stores fixed-radius spherical latents with **zero per-token scale metadata** and **zero runtime Hadamard transforms**.
 
 - **#1 `VocabKL` & `Top-1` on Google `Gemma-3-1B-IT` & `4B-IT` (`hd=256`)** among all tested K-only compressors (`2.00 bpd`), and **#1 on every metric (`PPL`, `VocabKL`, `Top-1`) for Joint `K+V` (`2.25 bpd`)** on both models.
