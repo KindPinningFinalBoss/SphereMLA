@@ -3,6 +3,7 @@
 **Zero-Scalar, Zero-Reconstruct KV-Cache Compression for QK-Norm LLMs via Fused Orthonormal Spherical Latents**
 
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25664014.svg)](https://doi.org/10.5281/zenodo.25664014)
+[![Interactive Demo](https://img.shields.io/badge/Interactive-Live%20Visualizer-10b981.svg)](https://kindpinningfinalboss.github.io/SphereMLA/)
 [![Paper](https://img.shields.io/badge/Paper-arXiv%20(cs.LG%20%2F%20cs.CL)-b31b1b.svg)](#citation)
 [![Version](https://img.shields.io/badge/Release-v1.2.0-green.svg)](#reproducibility)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)

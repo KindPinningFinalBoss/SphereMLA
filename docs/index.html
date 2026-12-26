@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SphereMLA — Interactive AI Memory Visualizer</title>
+<meta name="description" content="Interactive visual demo of SphereMLA: 7.11x smaller GPU working memory on existing Qwen3 & Google Gemma-3 models with zero retraining, zero live rotation, and zero scale bits." />
+<style>
+  :root {
+    --bg: #050a14;
+    --bg2: #0a1426;
+    --card: rgba(15, 23, 42, 0.86);
+    --border: rgba(148, 163, 184, 0.22);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --blue: #38bdf8;
+    --green: #34d399;
+    --red: #f87171;
+    --amber: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(circle at 15% 8%, rgba(14, 165, 233, 0.16), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(16, 185, 129, 0.14), transparent 42%),
+      var(--bg);
+    color: var(--text);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 36px 20px 64px; }
+  header { text-align: center; margin-bottom: 36px; }
+  .eyebrow {
+    display: inline-block; font-size: 12px; font-weight: 800;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--green); background: rgba(16,185,129,0.12);
+    border: 1px solid rgba(52,211,153,0.4); border-radius: 999px;
+    padding: 6px 14px; margin-bottom: 14px;
+  }
+  h1 {
+    font-size: clamp(2rem, 4.4vw, 3.2rem); font-weight: 900;
+    letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 14px;
+  }
+  h1 span {
+    background: linear-gradient(90deg, var(--blue), var(--green));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .lead {
+    font-size: clamp(1rem, 1.8vw, 1.18rem); color: #cbd5e1;
+    max-width: 720px; margin: 0 auto 22px;
+  }
+  .cta-bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: 12px; font-weight: 700; font-size: 14px;
+    text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); transition: transform .15s, border-color .15s;
+  }
+  .btn:hover { transform: translateY(-1px); border-color: var(--blue); }
+  .btn.primary {
+    background: linear-gradient(135deg, #0ea5e9, #10b981);
+    color: #03111c; border-color: transparent;
+  }
+  .section {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 22px; padding: 26px; margin-bottom: 24px;
+    backdrop-filter: blur(8px);
+  }
+  .sec-head {
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+    gap: 10px; margin-bottom: 18px;
+  }
+  .sec-head h2 { font-size: 1.38rem; font-weight: 800; letter-spacing: -0.02em; }
+  .sec-sub { font-size: 14px; color: var(--muted); }
+
+  /* Simulator */
+  .model-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .pill {
+    padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    background: rgba(30,41,59,0.7); color: #cbd5e1; border: 1px solid var(--border);
+    cursor: pointer; transition: all .15s;
+  }
+  .pill.active {
+    background: rgba(14,165,233,0.18); color: #e0f2fe;
+    border-color: var(--blue); box-shadow: 0 0 18px rgba(56,189,248,0.18);
+  }
+  .controls {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px; margin-bottom: 22px;
+  }
+  .ctrl {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+  }
+  .ctrl-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+  .ctrl-val { font-family: ui-monospace, monospace; color: var(--blue); font-size: 15px; }
+  input[type="range"] { width: 100%; accent-color: #38bdf8; cursor: pointer; }
+  .sim-bars { display: flex; flex-direction: column; gap: 16px; }
+  .bar-card {
+    background: rgba(2, 6, 23, 0.55); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px 18px;
+  }
+  .bar-card.crash { border-color: rgba(248,113,113,0.7); background: rgba(127,29,29,0.18); }
+  .bar-card.ok { border-color: rgba(52,211,153,0.55); background: rgba(6,95,70,0.16); }
+  .bar-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .bar-title { font-weight: 800; font-size: 16px; }
+  .status {
+    font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+  .status.bad { background: rgba(248,113,113,0.22); color: #fecaca; }
+  .status.good { background: rgba(52,211,153,0.22); color: #a7f3d0; }
+  .track { position: relative; height: 26px; background: rgba(148,163,184,0.14); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; transition: width .22s ease; }
+  .fill.fp16 { background: linear-gradient(90deg, #f97316, #ef4444); }
+  .fill.smla { background: linear-gradient(90deg, #0ea5e9, #34d399); }
+  .limit-mark {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: #fff;
+    opacity: 0.85;
+  }
+  .bar-foot { display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; margin-top: 8px; }
+  .callout-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px; margin-top: 18px;
+  }
+  .kpi {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+    border-radius: 14px; padding: 12px 14px;
+  }
+  .kpi .v { font-size: 22px; font-weight: 900; color: var(--green); }
+  .kpi .k { font-size: 12.5px; color: var(--muted); }
+
+  /* Globe Trick Canvas */
+  .globe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: center; }
+  @media (max-width: 780px) { .globe-grid { grid-template-columns: 1fr; } }
+  .canvas-box {
+    background: rgba(2, 6, 23, 0.65); border: 1px solid var(--border);
+    border-radius: 18px; padding: 12px; text-align: center;
+  }
+  canvas { width: 100%; max-width: 440px; height: auto; display: block; margin: 0 auto; }
+  .toggle-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .step-list { display: flex; flex-direction: column; gap: 12px; }
+  .step-card {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px;
+  }
+  .step-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 4px; color: var(--text); }
+  .step-card p { font-size: 14px; color: #cbd5e1; }
+  .step-card.hl { border-color: rgba(52,211,153,0.5); background: rgba(6,95,70,0.16); }
+
+  /* Compare Switcher */
+  .cmp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .cmp-box {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  }
+  @media (max-width: 720px) { .cmp-box { grid-template-columns: 1fr; } }
+  .cmp-card {
+    border-radius: 16px; padding: 18px 20px; border: 1px solid var(--border);
+    background: rgba(2, 6, 23, 0.55);
+  }
+  .cmp-card.them { border-color: rgba(248,113,113,0.4); }
+  .cmp-card.us { border-color: rgba(52,211,153,0.55); background: rgba(6,95,70,0.15); }
+  .cmp-card h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+  .cmp-card ul { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; color: #e2e8f0; }
+
+  /* Cite */
+  .bib {
+    background: rgba(2, 6, 23, 0.8); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px; font-family: ui-monospace, monospace;
+    font-size: 12.5px; color: #cbd5e1; overflow-x: auto; white-space: pre;
+    margin-top: 12px;
+  }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 28px; }
+  footer a { color: var(--blue); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Interactive Demo &bull; SphereMLA v1.2.0 &bull; Zero Retraining</div>
+    <h1>Shrink AI Working Memory <span>7.11&times;</span><br/>Right Inside GPU VRAM</h1>
+    <p class="lead">Drag the sliders below to see why normal AI servers crash on long chats &mdash; and how SphereMLA fixes it in 47 lines of Python with zero retraining and zero live rotation.</p>
+    <div class="cta-bar">
+      <a class="btn primary" href="https://doi.org/10.5281/zenodo.25664014" target="_blank" rel="noopener">Read Published Paper (DOI)</a>
+      <a class="btn" href="https://github.com/KindPinningFinalBoss/SphereMLA" target="_blank" rel="noopener">GitHub Code &amp; 1-Click Colab</a>
+      <button class="btn" id="copyCiteTop">Copy Citation (BibTeX)</button>
+    </div>
+  </header>
+
+  <!-- 1. INTERACTIVE GPU CRASH SIMULATOR -->
+  <section class="section">
+    <div class="sec-head">
+      <h2>1. Live GPU Memory Crash Simulator</h2>
+      <div class="sec-sub">Drag concurrent users &amp; chat length to watch normal mode crash vs. SphereMLA</div>
+    </div>
+
+    <div class="model-pills" id="modelPills">
+      <button class="pill active" data-model="t4">Qwen3-1.7B &bull; 14.56 GB T4 (Live Measured)</button>
+      <button class="pill" data-model="h100">Gemma-3-27B &bull; 80 GB H100</button>
+      <button class="pill" data-model="b200">Llama-4-Scout 109B &bull; 180 GB B200</button>
+    </div>
+
+    <div class="controls">
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Users Chatting at Once</span><span class="ctrl-val" id="usersVal">64 users</span></div>
+        <input id="usersSlider" type="range" min="1" max="128" value="64" />
+      </div>
+      <div class="ctrl">
+        <div class="ctrl-top"><span>Chat Length (Words / Tokens)</span><span class="ctrl-val" id="ctxVal">2,048 tokens</span></div>
+        <input id="ctxSlider" type="range" min="2" max="128" step="2" value="2" />
+      </div>
+    </div>
+
+    <div class="sim-bars">
+      <div class="bar-card" id="fp16Card">
+        <div class="bar-meta">
+          <div class="bar-title">Normal AI Working Memory (Standard 16-bit)</div>
+          <span class="status" id="fp16Status">OK</span>
+        </div>
+        <div class="track">
+          <div class="fill fp16" id="fp16Fill" style="width: 100%"></div>
+          <div class="limit-mark" id="fp16Mark" title="GPU Memory Limit"></div>
+        </div>
+        <div class="bar-foot">
+          <span id="fp16Breakdown">Weights + KV Cache</span>
+          <strong id="fp16Total">0 GB / 14.56 GB</strong>
+        </div>
+      </div>
+
+      <div class="bar-card ok" id="smlaCard">
+        <div class="bar-meta">
+          <div class="bar-title" style="color:#6ee7b7;">SphereMLA (2.25-bit, 7.11&times; Smaller KV &mdash; 100% Words Kept)</div>
+          <span class="status good" id="smlaStatus">RUNNING SMOOTHLY</span>
+        </div>
+        <div class="track">
+          <div class="fill smla" id="smlaFill" style="width: 55%"></div>
+          <div class="limit-mark" id="smlaMark" title="GPU Memory Limit"></div>
+        </div>
+        <div class="bar-foot">
+          <span id="smlaBreakdown">Weights + Compressed KV</span>
+          <strong id="smlaTotal" style="color:#6ee7b7;">8.36 GB / 14.56 GB</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout-grid">
+      <div class="kpi"><div class="v" id="kpiRatio">7.11&times;</div><div class="k">Smaller KV working memory</div></div>
+      <div class="kpi"><div class="v">10 / 10</div><div class="k">Exact passcode recall up to 16K</div></div>
+      <div class="kpi"><div class="v">5&times; Better</div><div class="k">Math accuracy vs TurboQuant (2b K)</div></div>
+      <div class="kpi"><div class="v">0 sec</div><div class="k">Model retraining required</div></div>
+    </div>
+  </section>
+
+  <!-- 2. INTERACTIVE GLOBE TRICK VISUALIZER -->
+  <section class="section">
+    <div class="sec-head">
+      <h2>2. How It Works: The &ldquo;Globe Trick&rdquo; (Interactive)</h2>
+      <div class="sec-sub">Toggle between old compressors and SphereMLA to see what changes</div>
+    </div>
+
+    <div class="toggle-row">
+      <button class="pill active" id="btnSphere">SphereMLA (Fixed Globe &mdash; 0 Rulers, 0 Live Rotation)</button>
+      <button class="pill" id="btnOld">Old Compressors (Scattered Lengths + Live Rotation Tax)</button>
+    </div>
+
+    <div class="globe-grid">
+      <div class="canvas-box">
+        <canvas id="globeCanvas" width="440" height="330"></canvas>
+        <div id="canvasCaption" style="font-size:13px;color:#94a3b8;margin-top:6px;">Every memory key already lies on the exact same sphere surface.</div>
+      </div>
+      <div class="step-list" id="globeSteps"></div>
+    </div>
+  </section>
+
+  <!-- 3. INTERACTIVE 4-WAY COMPARISON -->
+  <section class="section">
+    <div class="sec-head">
+      <h2>3. Compare Against Other Fixes (Click Any Approach)</h2>
+      <div class="sec-sub">Plain-English trade-offs &mdash; plus why SphereMLA stacks with them</div>
+    </div>
+
+    <div class="cmp-tabs" id="cmpTabs">
+      <button class="pill active" data-cmp="evict">Delete Old Words (PyramidKV)</button>
+      <button class="pill" data-cmp="ssd">Move to Hard Drive (HorizonKV)</button>
+      <button class="pill" data-cmp="mla">Rebuild From Scratch (MLA)</button>
+      <button class="pill" data-cmp="quant">Live Math Every Word (TurboQuant / KIVI)</button>
+    </div>
+
+    <div class="cmp-box" id="cmpBox"></div>
+  </section>
+
+  <!-- 4. HONEST LIMITS & CITATION -->
+  <section class="section">
+    <div class="sec-head">
+      <h2>4. Honest Limits &amp; Citation</h2>
+      <div class="sec-sub">Real science &mdash; verified on 6 open models across Qwen3, Google Gemma-3 &amp; 30B Glimmer</div>
+    </div>
+    <p style="font-size:14.5px;color:#cbd5e1;margin-bottom:10px;">
+      <strong>Scope:</strong> SphereMLA applies to models built with normalized keys (<code>qk_norm</code>, standard in Qwen3, Google Gemma-3, Meta Llama-4, and Muse Glimmer 1.5). On tiny 1.7B models doing long multi-step math chains, keep Value memory at 4-bit (instead of 2-bit) so rounding errors don't build up. Companion 8 GB GPU weight-streaming paper: <a href="https://doi.org/10.5281/zenodo.25647788" target="_blank" style="color:#38bdf8;">10.5281/zenodo.25647788</a>.
+    </p>
+    <div class="bib" id="bibText">@misc{kafle2026spheremla,
+  author       = {Kafle, Samrat},
+  title        = {SphereMLA: Zero-Scalar, Zero-Reconstruct KV-Cache Compression for QK-Norm LLMs via Fused Orthonormal Spherical Latents},
+  year         = {2026},
+  version      = {v1.2.0},
+  howpublished = {Zenodo},
+  doi          = {10.5281/zenodo.25664014},
+  url          = {https://doi.org/10.5281/zenodo.25664014}
+}</div>
+    <div style="margin-top:12px;">
+      <button class="btn primary" id="copyCiteBottom">Copy BibTeX</button>
+    </div>
+  </section>
+
+  <footer>
+    Samrat Kafle &bull; University of the Cumberlands &bull; <a href="https://github.com/KindPinningFinalBoss/SphereMLA" target="_blank">GitHub</a> &bull; <a href="https://doi.org/10.5281/zenodo.25664014" target="_blank">Zenodo DOI</a>
+  </footer>
+</div>
+
+<script>
+// === 1. GPU Memory Simulator ===
+const MODELS = {
+  t4:   { name: "Qwen3-1.7B (Tesla T4)", vram: 14.56, weights: 6.39, fp16PerUserAt2K: 0.21875, defaultU: 64, defaultC: 2,  maxU: 96,  maxC: 32 },
+  h100: { name: "Gemma-3-27B (H100 80G)", vram: 74.0,  weights: 15.0, fp16PerUserAt2K: 0.122,   defaultU: 20, defaultC: 64, maxU: 128, maxC: 128 },
+  b200: { name: "Llama-4-Scout (B200)",   vram: 180.0, weights: 60.0, fp16PerUserAt2K: 0.116,   defaultU: 32, defaultC: 128, maxU: 128, maxC: 128 }
+};
+let curModel = "t4";
+const uSlider = document.getElementById("usersSlider");
+const cSlider = document.getElementById("ctxSlider");
+
+function updateSim() {
+  const m = MODELS[curModel];
+  const U = Number(uSlider.value);
+  const C = Number(cSlider.value); // in K tokens
+  document.getElementById("usersVal").textContent = `${U} user${U > 1 ? "s" : ""}`;
+  document.getElementById("ctxVal").textContent = `${(C * 1024).toLocaleString()} tokens`;
+
+  const fp16KV = U * (C / 2) * m.fp16PerUserAt2K;
+  const smlaKV = fp16KV / 7.1111;
+  const fp16Tot = m.weights + fp16KV;
+  const smlaTot = m.weights + smlaKV;
+
+  const scaleMax = Math.max(m.vram * 1.4, fp16Tot * 1.05, smlaTot * 1.05);
+  const limitPct = Math.min(98, (m.vram / scaleMax) * 100);
+
+  document.getElementById("fp16Fill").style.width = Math.min(100, (fp16Tot / scaleMax) * 100).toFixed(1) + "%";
+  document.getElementById("smlaFill").style.width = Math.min(100, (smlaTot / scaleMax) * 100).toFixed(1) + "%";
+  document.getElementById("fp16Mark").style.left = limitPct.toFixed(1) + "%";
+  document.getElementById("smlaMark").style.left = limitPct.toFixed(1) + "%";
+
+  const fp16Crash = fp16Tot > m.vram;
+  const smlaCrash = smlaTot > m.vram;
+
+  const fp16Card = document.getElementById("fp16Card");
+  const smlaCard = document.getElementById("smlaCard");
+  fp16Card.className = "bar-card " + (fp16Crash ? "crash" : "");
+  smlaCard.className = "bar-card " + (smlaCrash ? "crash" : "ok");
+
+  document.getElementById("fp16Status").className = "status " + (fp16Crash ? "bad" : "good");
+  document.getElementById("fp16Status").textContent = fp16Crash ? "CRASHED — OUT OF GPU MEMORY" : "FITS IN VRAM";
+  document.getElementById("smlaStatus").className = "status " + (smlaCrash ? "bad" : "good");
+  document.getElementById("smlaStatus").textContent = smlaCrash ? "EXCEEDS GPU LIMIT" : "RUNNING SMOOTHLY";
+
+  document.getElementById("fp16Breakdown").textContent = `Weights ${m.weights.toFixed(1)} GB + Working Memory ${fp16KV.toFixed(2)} GB`;
+  document.getElementById("smlaBreakdown").textContent = `Weights ${m.weights.toFixed(1)} GB + SphereMLA Memory ${smlaKV.toFixed(2)} GB`;
+  document.getElementById("fp16Total").textContent = `${fp16Tot.toFixed(2)} GB / ${m.vram} GB`;
+  document.getElementById("smlaTotal").textContent = `${smlaTot.toFixed(2)} GB / ${m.vram} GB`;
+}
+
+document.querySelectorAll("#modelPills .pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#modelPills .pill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    curModel = btn.dataset.model;
+    const m = MODELS[curModel];
+    uSlider.max = m.maxU; uSlider.value = m.defaultU;
+    cSlider.max = m.maxC; cSlider.value = m.defaultC;
+    updateSim();
+  });
+});
+uSlider.addEventListener("input", updateSim);
+cSlider.addEventListener("input", updateSim);
+updateSim();
+
+// === 2. Interactive Globe Trick Canvas ===
+let sphereMode = true;
+const canvas = document.getElementById("globeCanvas");
+const ctx = canvas.getContext("2d");
+const pts = Array.from({length: 34}, (_, i) => {
+  const phi = Math.acos(1 - 2 * (i + 0.5) / 34);
+  const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+  const rJitter = 0.45 + ((i * 37) % 100) / 100 * 0.95;
+  return { phi, theta, rJitter };
+});
+let ang = 0;
+
+function renderGlobeText() {
+  const box = document.getElementById("globeSteps");
+  const cap = document.getElementById("canvasCaption");
+  if (sphereMode) {
+    cap.textContent = "SphereMLA: Every word key lives on the exact same sphere — 0 scale rulers, 0 live rotation.";
+    box.innerHTML = `
+      <div class="step-card hl"><h3>1. Fixed-Size Sphere (Already Built In)</h3><p>Modern models (Qwen3, Google Gemma-3, Llama-4) already normalize keys onto a fixed globe. Zero retraining needed.</p></div>
+      <div class="step-card hl"><h3>2. Fold Math Into Weights Once (30s)</h3><p>We merge compression + rotation straight into the weight matrix before serving. Zero extra rotation math per word.</p></div>
+      <div class="step-card hl"><h3>3. Delete Extra Scale Rulers</h3><p>Since every key sits on the exact same radius, 4-bit codes need zero per-word scale bits &rarr; <strong>7.11&times; smaller GPU memory</strong>.</p></div>
+    `;
+  } else {
+    cap.textContent = "Old Compressors: Different vector lengths force extra scale rulers or costly live rotation every word.";
+    box.innerHTML = `
+      <div class="step-card"><h3>1. Scattered Vector Lengths</h3><p>Ignoring sphere geometry forces compressors to save extra FP16 scale &amp; min numbers for every group (+25% memory overhead).</p></div>
+      <div class="step-card"><h3>2. Live Rotation Tax Every Word</h3><p>Methods like TurboQuant rotate full-size keys online on every single generated token.</p></div>
+      <div class="step-card"><h3>3. Accuracy Drops Below 2.5 Bits</h3><p>Wasting bits on dead directions causes 2-bit TurboQuant to drop to 4% on GSM8K math and KIVI to miss passkeys (9/10).</p></div>
+    `;
+  }
+}
+
+function drawGlobe() {
+  ang += 0.008;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cx = canvas.width / 2, cy = canvas.height / 2, R = 112;
+
+  // Outer sphere guide
+  ctx.save();
+  ctx.strokeStyle = sphereMode ? "rgba(52, 211, 153, 0.55)" : "rgba(248, 113, 113, 0.35)";
+  ctx.lineWidth = sphereMode ? 2.5 : 1.5;
+  ctx.setLineDash(sphereMode ? [] : [6, 6]);
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+  // Equator & meridian
+  ctx.strokeStyle = sphereMode ? "rgba(56, 189, 248, 0.35)" : "rgba(148, 163, 184, 0.16)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(cx, cy, R, R * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(cx, cy, R * 0.34, R, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  // Points
+  for (const p of pts) {
+    const r = sphereMode ? R : R * p.rJitter;
+    const x3 = r * Math.sin(p.phi) * Math.cos(p.theta + ang);
+    const y3 = r * Math.cos(p.phi);
+    const z3 = r * Math.sin(p.phi) * Math.sin(p.theta + ang);
+    const depth = (z3 + R * 1.5) / (R * 3);
+    const px = cx + x3, py = cy + y3;
+
+    // Spokes
+    ctx.strokeStyle = sphereMode ? `rgba(56,189,248,${0.12 + depth * 0.2})` : `rgba(248,113,113,${0.18 + depth * 0.25})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+
+    ctx.fillStyle = sphereMode ? `rgba(52,211,153,${0.45 + depth * 0.55})` : `rgba(248,113,113,${0.45 + depth * 0.55})`;
+    ctx.beginPath(); ctx.arc(px, py, 3.5 + depth * 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Center label
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "700 13px Inter, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(sphereMode ? "Fixed Radius = 0 Scale Bits" : "Random Radii = Scale Tax", cx, canvas.height - 14);
+  requestAnimationFrame(drawGlobe);
+}
+
+document.getElementById("btnSphere").addEventListener("click", () => {
+  sphereMode = true;
+  document.getElementById("btnSphere").classList.add("active");
+  document.getElementById("btnOld").classList.remove("active");
+  renderGlobeText();
+});
+document.getElementById("btnOld").addEventListener("click", () => {
+  sphereMode = false;
+  document.getElementById("btnOld").classList.add("active");
+  document.getElementById("btnSphere").classList.remove("active");
+  renderGlobeText();
+});
+renderGlobeText();
+drawGlobe();
+
+// === 3. Interactive Comparison ===
+const CMP = {
+  evict: {
+    name: "Delete Old Words (PyramidKV / Eviction)",
+    pts: ["✓ Very fast on ultra-long chats", "✗ Permanently drops words it guesses are unimportant", "✗ Can miss an exact number, ID, or code line you ask about later"],
+    stack: "Plug SphereMLA underneath eviction so every word you DO keep takes 7.11× less GPU memory."
+  },
+  ssd: {
+    name: "Move to Hard Drive (HorizonKV / SSD Paging)",
+    pts: ["✓ Lets 1 single user fit 1M tokens on a local PC", "✗ Disk reads & indexing add I/O overhead on busy multi-user GPU servers", "✗ Still stores full uncompressed pages on SSD"],
+    stack: "Plug SphereMLA underneath SSD paging to cut both GPU working memory AND SSD page traffic by 7.11×."
+  },
+  mla: {
+    name: "Rebuild From Scratch (DeepSeek-style MLA)",
+    pts: ["✓ Great memory savings if you are training a brand-new model", "✗ Costs millions of dollars to train from scratch", "✗ Cannot be dropped onto existing Qwen3, Gemma-3, or Llama-4 weights"],
+    stack: "SphereMLA gives you MLA-grade compression on existing pretrained models in 30 seconds with zero retraining."
+  },
+  quant: {
+    name: "Live Math Every Word (TurboQuant / KIVI)",
+    pts: ["✗ TurboQuant pays runtime rotation math on every token & drops to 4% GSM8K math at 2-bit keys", "✗ KIVI stores +25% extra FP16 scale metadata & drops to 9/10 recall at 8K/16K", "✗ Wastes bits on near-zero key dimensions"],
+    stack: "SphereMLA folds rotation offline into weights (0 live rotation), deletes scale bits (0 rulers), hits 10/10 recall @ 16K & 5× higher GSM8K math (20% vs 4%)."
+  }
+};
+
+function renderCmp(key) {
+  const c = CMP[key];
+  document.getElementById("cmpBox").innerHTML = `
+    <div class="cmp-card them">
+      <h3 style="color:#fca5a5;">${c.name}</h3>
+      <ul>${c.pts.map(x => `<li>${x}</li>`).join("")}</ul>
+    </div>
+    <div class="cmp-card us">
+      <h3 style="color:#6ee7b7;">SphereMLA v1.2.0 (Our Approach)</h3>
+      <ul>
+        <li>✓ <strong>7.11&times; smaller</strong> right inside GPU VRAM (100% of words kept)</li>
+        <li>✓ <strong>Zero retraining</strong>, <strong>zero live rotation</strong>, <strong>zero scale bits</strong></li>
+        <li>✓ <strong>Stackable:</strong> ${c.stack}</li>
+      </ul>
+    </div>
+  `;
+}
+document.querySelectorAll("#cmpTabs .pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#cmpTabs .pill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    renderCmp(btn.dataset.cmp);
+  });
+});
+renderCmp("evict");
+
+// Copy BibTeX
+function copyBib(btn) {
+  navigator.clipboard.writeText(document.getElementById("bibText").textContent).then(() => {
+    const old = btn.textContent;
+    btn.textContent = "✓ Copied Citation!";
+    setTimeout(() => { btn.textContent = old; }, 1800);
+  });
+}
+document.getElementById("copyCiteTop").addEventListener("click", function(){ copyBib(this); });
+document.getElementById("copyCiteBottom").addEventListener("click", function(){ copyBib(this); });
+</script>
+</body>
+</html>
